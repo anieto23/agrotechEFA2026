@@ -84,10 +84,17 @@ Sirve para no hacer el mismo trabajo dos veces y para saber a quién preguntar. 
 | C – Gestión y alertas | `pages/login.py`, `pages/parcelas.py`, `pages/sensores.py`, `pages/alertas.py`, `components/layout.py`, `components/forms.py`, `state/gestion_state.py`, `state/auth_state.py`, `services/alertas.py` |
 | D – Sensores (hardware y simulador) | `scripts/`, `firmware/`, `docs/hardware.md` |
 | E – Inteligencia y avisos | `services/riego.py`, `services/telegram.py`, `services/export.py` |
-| F – Calidad, despliegue y entrega | `.github/`, `Dockerfile`, `README.md`, `docs/arquitectura.md`, `docs/presentacion/` |
+| F – Calidad, despliegue y entrega | `.github/`, `Dockerfile`, `README.md`, `docs/arquitectura.md`, `data/presentacion/` |
 
 - **Si vas a cambiar bastante algo de lo que se encarga otra persona**, díselo a la tuya y redáctale un mensaje corto para el grupo («Voy a tocar X en Y para Z»). Cambios pequeños (una errata, un import): no hace falta.
 - **El contrato** (`docs/contrato.md`: tablas, endpoints, JSON) afecta a todos: cualquier cambio se avisa en el grupo antes de unirlo.
+
+## Archivos que no son código: todos a `data/`
+Documentos, tablas, fotos, medidas, la presentación… **todo lo que no es código va en `data/`**, en la subcarpeta que toque (`documentos/`, `tablas/`, `imagenes/`, `presentacion/`). Detalle y normas: `data/README.md`.
+- Si la persona te pasa un archivo así o te pide guardar datos, ponlo ahí y dile dónde ha quedado.
+- **Excepciones:** `assets/` (imágenes que muestra la web; Reflex solo las busca ahí) y `docs/` (documentos del proyecto en Markdown).
+- No muevas los archivos que ya están en `data/` (p. ej. `cultivos.json`): el código los busca en esa ruta.
+- `tests/test_carpetas.py` falla si queda un documento, tabla, imagen o vídeo fuera de su sitio: muévelo a `data/` (con `git mv`), no cambies el test.
 
 ## Git sin pisar a nadie (obligatorio)
 - **Prohibido:** `git push --force` (ni `--force-with-lease`), `git reset --hard` sobre trabajo subido, `git rebase` de ramas ya subidas, borrar ramas de otros, trabajar o subir a `main`.
@@ -141,7 +148,7 @@ Cada cambio de tablas lleva su **migración** (una «receta» que cambia la base
 1. **Rama:** `git branch --show-current`. Si es `main`, crea su rama ahora (`git switch -c feat/<letra>-<tema>`; los cambios se van con ella). Nunca hagas commit en `main`.
 2. **Revisa qué ha cambiado:** `git status` y `git diff`. Enséñale la lista en una frase por archivo. Deja fuera y avisa de:
    - Lo que **no quería cambiar** (cambios sin querer, pruebas, archivos de configuración del editor).
-   - Lo **sospechoso**: `.env`, claves, tokens, contraseñas, bases de datos `.db`, datos generados, archivos de más de 5 MB, `__pycache__`, `.web/`.
+   - Lo **sospechoso**: `.env`, claves, tokens, contraseñas, bases de datos `.db`, datos generados, archivos de más de 5 MB, `__pycache__`, `.web/`. Documentos, tablas o fotos fuera de `data/`: muévelos ahí antes.
 3. **Secretos:** busca en lo que vas a subir `token`, `password`, `api_key`, `secret` y cosas como `123456789:ABC…`. Si hay alguno con valor real, para.
 4. **Prueba:** si hay tests, `python -m pytest` y enseña el resultado real. Si fallan, díselo y no sigas sin su sí (y ponlo en la descripción del PR).
 5. **Registro:** añade una línea arriba del todo en `docs/EVOLUCION.md` (bajo la fecha de hoy): quién (usuario de GitHub y letra), qué ha cambiado en una frase y «(PR #n)» si ya se sabe. Las bases del reto piden este registro.

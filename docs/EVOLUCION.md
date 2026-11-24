@@ -3,6 +3,9 @@
 Registro de cómo ha ido creciendo el proyecto, como piden las bases del reto. Lo más reciente, arriba.
 **Cada PR añade aquí una línea** (fecha, quién, qué y número de PR). El detalle está en el historial de GitHub.
 
+## 24-nov-2026
+- **efapro (A, datos):** todo lo que no es código (documentos, tablas, fotos, presentación) va en `data/`, explicado en `data/README.md`; las IAs lo saben y un test avisa si algo queda fuera.
+
 ## 29-oct-2026
 - **anieto23 (B, panel):** completa el registro histórico con los cambios de los PR #14–#18.
 - **anieto23 (B, panel):** mejora del dibujo manual: los puntos coinciden con la cuadrícula, se distinguen los seleccionados, se mantiene visible la cuadrícula completa al dibujar sectores, se puede abrir cualquier sector y sus nombres quedan centrados. También se mejora la visibilidad de los bordes. (PR #18)
