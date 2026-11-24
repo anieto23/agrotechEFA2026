@@ -4,7 +4,7 @@ Registro de cómo ha ido creciendo el proyecto, como piden las bases del reto. L
 **Cada PR añade aquí una línea** (fecha, quién, qué y número de PR). El detalle está en el historial de GitHub.
 
 ## 24-nov-2026
-- **efapro (A, datos):** todo lo que no es código (documentos, tablas, fotos, presentación) va en `data/`, explicado en `data/README.md`; las IAs lo saben y un test avisa si algo queda fuera.
+- **efapro (A, datos):** los documentos de texto del equipo van en `docs/documentos/` y las tablas, fotos y la presentación en `data/`, cada carpeta con su README; las IAs lo saben y un test avisa si algo queda fuera de su sitio.
 
 ## 29-oct-2026
 - **anieto23 (B, panel):** completa el registro histórico con los cambios de los PR #14–#18.

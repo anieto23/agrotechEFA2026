@@ -4,8 +4,8 @@ Proyecto de EFA El Soto para el Reto Agrotech 2026
 App para dibujar la parcela a escala, colocar sus sensores, comparar cada lectura con
 los valores óptimos del cultivo y actuar desde el móvil. Idea completa y fases en
 [`docs/IDEA-PROYECTO.md`](docs/IDEA-PROYECTO.md). Cómo ha evolucionado el trabajo:
-[`docs/EVOLUCION.md`](docs/EVOLUCION.md). Documentos, tablas, fotos y demás archivos que no
-son código: [`data/`](data/README.md).
+[`docs/EVOLUCION.md`](docs/EVOLUCION.md). Documentos del equipo:
+[`docs/documentos/`](docs/documentos/README.md); tablas, fotos y presentación: [`data/`](data/README.md).
 
 ## Instalación
 

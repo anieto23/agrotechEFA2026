@@ -1,4 +1,7 @@
-"""Todo lo que no es código va en data/ (ver data/README.md)."""
+"""Los documentos de texto van en docs/ y el resto de lo que no es código en data/.
+
+Ver docs/documentos/README.md y data/README.md.
+"""
 
 import shutil
 import subprocess
@@ -8,9 +11,9 @@ import pytest
 
 RAIZ = Path(__file__).resolve().parent.parent
 
-# Documentos, tablas, imágenes, vídeos y comprimidos: lo que no es código
-EXTENSIONES_DE_DATOS = {
-    ".pdf", ".doc", ".docx", ".odt", ".rtf",
+DOCUMENTOS = {".pdf", ".doc", ".docx", ".odt", ".rtf"}
+# Tablas, presentaciones, imágenes, vídeos y comprimidos
+OTROS_DATOS = {
     ".ppt", ".pptx", ".odp", ".key",
     ".csv", ".xls", ".xlsx", ".ods", ".tsv",
     ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp", ".heic", ".ico",
@@ -18,7 +21,7 @@ EXTENSIONES_DE_DATOS = {
     ".zip", ".rar", ".7z",
 }
 # assets/ es la excepción: Reflex solo sirve a la web las imágenes de esa carpeta
-CARPETAS_PERMITIDAS = ("data", "assets")
+CARPETAS_DE_DATOS = ("data", "assets")
 
 
 def _archivos_del_repo() -> list[str]:
@@ -33,18 +36,27 @@ def _archivos_del_repo() -> list[str]:
 
 
 def fuera_de_sitio(rutas: list[str]) -> list[str]:
-    return [
-        ruta for ruta in rutas
-        if PurePosixPath(ruta).suffix.lower() in EXTENSIONES_DE_DATOS
-        and PurePosixPath(ruta).parts[0] not in CARPETAS_PERMITIDAS
+    """Devuelve cada archivo mal colocado con la carpeta a la que tiene que ir."""
+    errores = []
+    for ruta in rutas:
+        extension, carpeta = PurePosixPath(ruta).suffix.lower(), PurePosixPath(ruta).parts[0]
+        if extension in DOCUMENTOS and carpeta != "docs":
+            errores.append(f"{ruta} -> docs/documentos/")
+        elif extension in OTROS_DATOS and carpeta not in CARPETAS_DE_DATOS:
+            errores.append(f"{ruta} -> data/")
+    return errores
+
+
+def test_detecta_archivos_fuera_de_sitio():
+    rutas = [
+        "docs/documentos/informe.docx", "data/tablas/medidas.csv", "assets/logo.png", "app.py",
+        "data/fuentes.pdf", "Foto.JPG", "docs/medidas.xlsx",
+    ]
+    assert fuera_de_sitio(rutas) == [
+        "data/fuentes.pdf -> docs/documentos/", "Foto.JPG -> data/", "docs/medidas.xlsx -> data/",
     ]
 
 
-def test_detecta_archivos_fuera_de_data():
-    rutas = ["data/tablas/medidas.csv", "assets/logo.png", "docs/fuentes.pdf", "Foto.JPG", "app.py"]
-    assert fuera_de_sitio(rutas) == ["docs/fuentes.pdf", "Foto.JPG"]
-
-
-def test_lo_que_no_es_codigo_esta_en_data():
-    """Si falla: mueve esos archivos a data/ (mira data/README.md para elegir la subcarpeta)."""
+def test_cada_archivo_en_su_carpeta():
+    """Si falla: mueve cada archivo a la carpeta que indica (con git mv)."""
     assert fuera_de_sitio(_archivos_del_repo()) == []
