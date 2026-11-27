@@ -302,27 +302,8 @@ def formulario_dibujo() -> rx.Component:
             color=colors.TEXT,
             size="2",
         ),
-        rx.cond(
-            DashboardState.contorno_cerrado,
-            rx.badge("Contorno cerrado", color_scheme="green"),
-            rx.badge("Contorno en edición", color_scheme="gray"),
-        ),
+        rx.badge("Contorno en edición", color_scheme="gray"),
         rx.hstack(
-            rx.cond(
-                DashboardState.contorno_cerrado,
-                rx.button(
-                    "Volver a editar",
-                    on_click=DashboardState.reabrir_contorno,
-                    variant="soft",
-                ),
-                rx.button(
-                    "Cerrar contorno",
-                    on_click=DashboardState.cerrar_contorno,
-                    color_scheme="green",
-                    variant="soft",
-                    disabled=DashboardState.vertices_nueva_parcela.length() < 3,
-                ),
-            ),
             rx.button(
                 "Deshacer último",
                 on_click=DashboardState.deshacer_vertice,
@@ -399,7 +380,6 @@ def formulario_parcela() -> rx.Component:
                 on_click=DashboardState.crear_parcela,
                 width="100%",
                 color_scheme="green",
-                disabled=DashboardState.contorno_cerrado != True,
             ),
             spacing="3",
             align="start",
