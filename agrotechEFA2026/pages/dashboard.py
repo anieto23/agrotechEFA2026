@@ -347,7 +347,7 @@ def formulario_dibujo() -> rx.Component:
 def formulario_parcela() -> rx.Component:
     return rx.card(
         rx.vstack(
-            rx.heading("Añadir parcela", size="4", color=colors.TEXT),
+            rx.heading("Datos de la parcela", size="4", color=colors.TEXT),
             rx.text(
                 "Indica su superficie y dibuja el contorno en la cuadrícula. "
                 "Los cambios se guardan "
@@ -405,6 +405,22 @@ def formulario_parcela() -> rx.Component:
             align="start",
             width="100%",
         ),
+        width="100%",
+    )
+
+
+def pantalla_creacion_parcela() -> rx.Component:
+    return rx.vstack(
+        rx.button(
+            "← Volver al panel",
+            on_click=DashboardState.volver_a_lista_parcelas,
+            variant="soft",
+            align_self="start",
+        ),
+        rx.heading("Añadir parcela", size="7", color=colors.TEXT),
+        formulario_parcela(),
+        spacing="4",
+        align="start",
         width="100%",
     )
 
@@ -923,38 +939,52 @@ def dashboard() -> rx.Component:
             rx.divider(),
             rx.cond(
                 DashboardState.parcela_id_seleccionada == "",
-                rx.vstack(
+                rx.cond(
+                    DashboardState.creando_parcela,
+                    pantalla_creacion_parcela(),
                     rx.vstack(
-                        rx.heading("Panel de control", size="8", color=colors.TEXT),
-                        rx.text(
-                            "Gestiona tus parcelas, sus sectores y los sensores de cada cultivo.",
-                            color=colors.TEXT,
-                            size="3",
+                        rx.vstack(
+                            rx.heading("Panel de control", size="8", color=colors.TEXT),
+                            rx.text(
+                                "Gestiona tus parcelas, sus sectores y los sensores de cada cultivo.",
+                                color=colors.TEXT,
+                                size="3",
+                            ),
+                            spacing="2",
+                            align="start",
+                            width="100%",
                         ),
-                        spacing="2",
+                        rx.hstack(
+                            rx.heading("Mis parcelas", size="5", color=colors.TEXT),
+                            rx.spacer(),
+                            rx.button(
+                                "Añadir parcela",
+                                on_click=DashboardState.abrir_creacion_parcela,
+                                color_scheme="green",
+                            ),
+                            width="100%",
+                            align="center",
+                            wrap="wrap",
+                        ),
+                        rx.cond(
+                            DashboardState.parcelas.length() > 0,
+                            rx.grid(
+                                rx.foreach(DashboardState.parcelas, tarjeta_parcela),
+                                columns={"initial": "1", "sm": "2", "lg": "3"},
+                                spacing="4",
+                                width="100%",
+                            ),
+                            rx.callout(
+                                "Todavía no hay parcelas. Pulsa «Añadir parcela» para crear una.",
+                                icon="info",
+                                color_scheme="gray",
+                                width="100%",
+                            ),
+                        ),
+                        spacing="4",
                         align="start",
                         width="100%",
                     ),
-                    rx.heading("Mis parcelas", size="5", color=colors.TEXT),
-                    rx.cond(
-                        DashboardState.parcelas.length() > 0,
-                        rx.grid(
-                            rx.foreach(DashboardState.parcelas, tarjeta_parcela),
-                            columns={"initial": "1", "sm": "2", "lg": "3"},
-                            spacing="4",
-                            width="100%",
-                        ),
-                        rx.callout(
-                            "Todavía no hay parcelas. Añade una para empezar.",
-                            icon="info",
-                            color_scheme="gray",
-                            width="100%",
-                        ),
-                    ),
-                    formulario_parcela(),
-                    spacing="4",
-                    align="start",
-                    width="100%",
                 ),
                 rx.cond(
                     DashboardState.sector_abierto,

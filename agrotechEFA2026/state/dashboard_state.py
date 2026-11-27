@@ -843,6 +843,7 @@ class DashboardState(rx.State):
     parcela_id_seleccionada: str = ""
     sector_id_seleccionado: str = ""
     sector_abierto: bool = False
+    creando_parcela: bool = False
     parcela_id_pendiente_eliminar: str = ""
     sector_id_pendiente_eliminar: str = ""
     sector_id_redimensionar: str = ""
@@ -1401,8 +1402,21 @@ class DashboardState(rx.State):
         self.mensaje_dibujo_sector = ""
         self.parcela_id_seleccionada = ""
         self.sector_id_seleccionado = ""
+        self.creando_parcela = False
         self.sector_id_pendiente_eliminar = ""
         self.sector_abierto = False
+
+    @rx.event
+    def abrir_creacion_parcela(self):
+        self.creando_parcela = True
+        self.error_formulario = ""
+        self.mensaje_formulario = ""
+
+    @rx.event
+    def volver_a_lista_parcelas(self):
+        self.creando_parcela = False
+        self.error_formulario = ""
+        self.mensaje_formulario = ""
 
     @rx.event
     def abrir_sector(self, sector_id: str):
