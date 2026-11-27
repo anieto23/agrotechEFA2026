@@ -51,6 +51,31 @@ def test_actualizar_dos_veces_no_pierde_datos(motor):
         assert len(s.exec(select(SensorData)).all()) == 1
 
 
+def test_migracion_de_ubicacion_conserva_parcelas_existentes(motor):
+    cfg = configuracion(motor)
+    with motor.begin() as conexion:
+        cfg.attributes["connection"] = conexion
+        command.upgrade(cfg, "0002")
+        conexion.execute(text(
+            "insert into users (id, username, password_hash, role, created_at) "
+            "values (1, 'ana', 'hash', 'farmer', '2026-11-27')"
+        ))
+        conexion.execute(text(
+            "insert into parcels "
+            "(id, owner_id, name, kind, area_m2, shape, outline, location, lat, lon, created_at) "
+            "values (1, 1, 'Huerto', 'outdoor', 250, 'rectangle', null, 'Motril', 36.75, -3.52, "
+            "'2026-11-27')"
+        ))
+
+    actualizar_bd(motor)
+
+    with motor.connect() as conexion:
+        parcela = conexion.execute(text(
+            "select name, area_m2, location, lat, lon, municipality, province from parcels where id = 1"
+        )).one()
+    assert tuple(parcela) == ("Huerto", 250, "Motril", 36.75, -3.52, "", "")
+
+
 def test_adopta_una_base_creada_antes_de_las_migraciones(motor):
     # Así estaban las agrotech.db del equipo: las tablas de la 0001, creadas con create_all
     # y sin alembic_version

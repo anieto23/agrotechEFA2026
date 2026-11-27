@@ -212,7 +212,14 @@ def obtener_parcela(usuario_id: int, parcela_id: int) -> Optional[Parcel]:
 
 
 def crear_parcela(
-    usuario_id: int, nombre: str, tipo: str, area_m2: float, forma: str, contorno: Optional[list] = None
+    usuario_id: int,
+    nombre: str,
+    tipo: str,
+    area_m2: float,
+    forma: str,
+    municipio: str,
+    provincia: str,
+    contorno: Optional[list] = None,
 ) -> Parcel:
     """Crea la parcela con un primer sector que la ocupa entera, como hace el panel.
 
@@ -238,6 +245,8 @@ def crear_parcela(
             kind=tipo,
             area_m2=float(area_m2),
             shape=forma,
+            municipality=_texto(municipio, "el municipio"),
+            province=_texto(provincia, "la provincia"),
             outline=contorno,
         )
         s.add(parcela)

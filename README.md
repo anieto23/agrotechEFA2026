@@ -82,15 +82,19 @@ En Windows usa `127.0.0.1` y no `localhost`: con `localhost` cada envío tarda u
 
 La aplicación registra la página principal desde `agrotechEFA2026/agrotechEFA2026.py`.
 El panel en `agrotechEFA2026/pages/dashboard.py` permite probar la navegación entre
-parcelas, sectores y mediciones. La maqueta permite crear parcelas indicando su superficie
-y dibujando el contorno con vértices en una cuadrícula. Se pueden deshacer y borrar puntos,
+parcelas, sectores y mediciones. La maqueta permite crear parcelas indicando nombre,
+municipio, provincia y superficie, y dibujando el contorno con vértices en una cuadrícula.
+Se pueden deshacer y borrar puntos,
 y cerrar el contorno; no se admiten lados cruzados. También permite eliminar parcelas
 con confirmación, dibujar sectores poligonales sin solapes, asignar cultivos y añadir
 sensores. Al eliminar una parcela también se eliminan sus sectores de muestra. Las medias
 ignoran sectores que todavía no tienen lectura para esa magnitud.
 
 Esta parte aún usa datos de ejemplo en memoria: los cambios no se guardan al cerrar la
-sesión. La base de datos ya guarda formas, contornos dibujados y sectores (ver
+sesión. Al abrir una parcela se consulta el tiempo actual para su municipio mediante
+Open-Meteo; el widget muestra temperatura, sensación térmica, humedad, precipitación y
+viento, e incluye la atribución CC BY 4.0. El acceso gratuito de Open-Meteo es para uso no
+comercial. La base de datos ya guarda formas, contornos dibujados, ubicación y sectores (ver
 [`docs/contrato.md`](docs/contrato.md)); falta conectar la maqueta a esas funciones. El contorno dibujado
 se guarda como proporciones de la cuadrícula, no representa coordenadas reales ni está a
 escala. En la maqueta se puede reemplazar la distribución de sectores dibujando sus

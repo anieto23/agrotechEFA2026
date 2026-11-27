@@ -22,12 +22,12 @@ from .seguridad import generar_api_key, hash_api_key, hash_password
 from .migrar import actualizar_bd
 from .session import obtener_motor
 
-# (nombre, tipo, superficie m², forma, cultivo, umbral bajo de humedad del suelo)
+# (nombre, tipo, superficie m², forma, municipio, provincia, cultivo, umbral bajo)
 # Parcelas y umbrales iguales que en scripts/gen_sample_data.py; superficies y formas de ejemplo.
 PARCELAS_DEMO = [
-    ("Invernadero tomates", "indoor", 1000.0, "rectangle", "tomate", 40.0),
-    ("Aguacates", "outdoor", 6000.0, "polygon", "aguacate", 35.0),
-    ("Mangos", "outdoor", 4000.0, "rectangle", "mango", 30.0),
+    ("Invernadero tomates", "indoor", 1000.0, "rectangle", "Motril", "Granada", "tomate", 40.0),
+    ("Aguacates", "outdoor", 6000.0, "polygon", "Motril", "Granada", "aguacate", 35.0),
+    ("Mangos", "outdoor", 4000.0, "rectangle", "Motril", "Granada", "mango", 30.0),
 ]
 # Sin rangos óptimos hasta tener fuentes fiables (ver docs/contrato.md)
 CULTIVOS_DEMO = ["tomate", "aguacate", "mango", "chirimoya"]
@@ -48,8 +48,17 @@ def sembrar(s: Session, passwords: dict[str, str]) -> dict[str, str]:
     s.flush()  # para tener los ids antes de usarlos como claves ajenas
 
     claves: dict[str, str] = {}
-    for nombre, tipo, area, forma, cultivo, umbral_suelo in PARCELAS_DEMO:
-        parcela = Parcel(owner_id=agricultor.id, name=nombre, kind=tipo, area_m2=area, shape=forma, location="Motril")
+    for nombre, tipo, area, forma, municipio, provincia, cultivo, umbral_suelo in PARCELAS_DEMO:
+        parcela = Parcel(
+            owner_id=agricultor.id,
+            name=nombre,
+            kind=tipo,
+            area_m2=area,
+            shape=forma,
+            municipality=municipio,
+            province=provincia,
+            location=f"{municipio}, {provincia}",
+        )
         s.add(parcela)
         s.flush()
         s.add(ParcelViewer(parcel_id=parcela.id, user_id=tecnico.id))

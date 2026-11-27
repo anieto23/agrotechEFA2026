@@ -6,7 +6,11 @@
 - `agrotechEFA2026/pages/dashboard.py` compone el listado de parcelas, el resumen y las vistas de parcela y sector.
 - `agrotechEFA2026/state/dashboard_state.py` mantiene los datos de demostración por sesión,
   solo permite crear parcelas dibujando su contorno, valida los sectores dibujados y calcula
-  medias por magnitud.
+  medias por magnitud. La consulta meteorológica se ejecuta en segundo plano y muestra su
+  estado de carga y los errores de Open-Meteo.
+- `agrotechEFA2026/services/meteorologia.py` encuentra las coordenadas del municipio y la
+  provincia con Open-Meteo Geocoding y obtiene sus condiciones actuales. El widget atribuye
+  los datos a Open-Meteo bajo CC BY 4.0; el acceso gratuito del proveedor es no comercial.
 - `agrotechEFA2026/components/parcel_map.py` muestra la forma de una parcela y permite abrir
   sectores rectangulares o con contorno dibujado.
 - `agrotechEFA2026/components/sensor_card.py` contiene la tarjeta reutilizable de lectura.
@@ -33,7 +37,9 @@ lectura y excluye los que no tienen sensor o dato disponible.
 
 - `agrotechEFA2026/db/lecturas.py`: valida y guarda las lecturas de los aparatos (clave del sector, tipo, unidad, rango y fecha) y crea una alerta si salen del umbral o del óptimo, sin repetirla mientras haya otra igual sin leer.
 
-- `agrotechEFA2026/db/migrar.py` y `migrations/`: migraciones con **Alembic** sobre `SQLModel.metadata`. La app aplica las pendientes al arrancar (`actualizar_bd()`), así un cambio de tablas no borra datos. La configuración no va en un `alembic.ini` en la raíz porque Reflex usa ese nombre para su propio sistema. En SQLite se usa el modo *batch* (copia la tabla por dentro para poder cambiar columnas). Una base creada antes de las migraciones se adopta como revisión `0001` si ya tiene sectores. La `0002` añade el contorno de las parcelas dibujadas.
+- `agrotechEFA2026/db/migrar.py` y `migrations/`: migraciones con **Alembic** sobre `SQLModel.metadata`. La app aplica las pendientes al arrancar (`actualizar_bd()`), así un cambio de tablas no borra datos. La configuración no va en un `alembic.ini` en la raíz porque Reflex usa ese nombre para su propio sistema. En SQLite se usa el modo *batch* (copia la tabla por dentro para poder cambiar columnas). Una base creada antes de las migraciones se adopta como revisión `0001` si ya tiene sectores. La `0002` añade el contorno de las parcelas dibujadas; `0003` incorpora municipio y provincia
+obligatorios para nuevas parcelas, dejando esos campos vacíos (sin inventar ubicaciones) en
+los registros antiguos.
 
 ## API REST
 
