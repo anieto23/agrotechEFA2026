@@ -14,6 +14,8 @@ FORMAS = {
     "poligono": "Polígono",
     "dibujada": "Dibujada",
 }
+OPCION_SECTOR_UNICO = "Un solo sector para toda la parcela"
+OPCION_DIVIDIR_SECTORES = "Dividir y dibujar sectores"
 
 PUNTOS_CUADRICULA = (7, 14, 21, 29, 36, 43, 50, 57, 64, 72, 79, 86, 93)
 ZOOM_MINIMO = 100
@@ -46,6 +48,51 @@ def calcular_zoom(porcentaje: int, cambio: int) -> int:
     """Ajusta el zoom del lienzo a sus límites permitidos."""
 
     return max(ZOOM_MINIMO, min(ZOOM_MAXIMO, porcentaje + cambio))
+
+
+def validar_paso_creacion_parcela(
+    paso: int,
+    nombre: str,
+    municipio: str,
+    provincia: str,
+    superficie: str,
+    vertices: list[dict[str, int]] | None = None,
+    opcion_sectores: str = "",
+) -> str:
+    """Devuelve el error del paso actual o una cadena vacía si es válido."""
+    if paso == 1:
+        if not nombre.strip():
+            return "Escribe un nombre para la parcela."
+        if len(nombre.strip()) > 80:
+            return "El nombre no puede superar 80 caracteres."
+        if not municipio.strip():
+            return "Escribe el municipio de la parcela."
+        if len(municipio.strip()) > 80:
+            return "El municipio no puede superar 80 caracteres."
+        if not provincia.strip():
+            return "Escribe la provincia de la parcela."
+        if len(provincia.strip()) > 80:
+            return "La provincia no puede superar 80 caracteres."
+        return ""
+    if paso == 2:
+        try:
+            area = float(superficie)
+        except (TypeError, ValueError):
+            return "Escribe una superficie válida en m²."
+        if not math.isfinite(area) or area <= 0:
+            return "La superficie debe ser mayor que 0 m²."
+        return ""
+    if paso == 3:
+        try:
+            construir_contorno(vertices or [])
+        except ValueError as error:
+            return str(error)
+        return ""
+    if paso == 4:
+        if opcion_sectores in (OPCION_SECTOR_UNICO, OPCION_DIVIDIR_SECTORES):
+            return ""
+        return "Elige si quieres dejar un sector único o dibujar varios."
+    return "El paso de creación no es válido."
 
 
 def construir_contorno(vertices: list[dict[str, int]]) -> str:
@@ -719,6 +766,33 @@ def _crear_sector(
     return datos
 
 
+def _crear_sector_inicial_parcela(
+    sector_id: str,
+    parcela_id: str,
+    vertices: list[dict[str, int]],
+    opcion_sectores: str,
+) -> dict[str, str] | None:
+    if opcion_sectores == OPCION_DIVIDIR_SECTORES:
+        return None
+    if opcion_sectores != OPCION_SECTOR_UNICO:
+        raise ValueError("Elige cómo organizar los sectores de la parcela.")
+    sector = _crear_sector(
+        sector_id,
+        parcela_id,
+        "Sector 1",
+        "Sin cultivo",
+        "0",
+        "0",
+        "100",
+        "100",
+    )
+    _ubicar_etiqueta_sector(
+        sector,
+        [(punto["x"], punto["y"]) for punto in vertices],
+    )
+    return sector
+
+
 def _crear_sectores_demo() -> list[dict[str, str]]:
     return [
         _crear_sector("1", "1", "Sector 1", "Tomate", "0", "0", "50", "50", {
@@ -895,6 +969,7 @@ class DashboardState(rx.State):
     nueva_area: str = ""
     nuevo_municipio: str = ""
     nueva_provincia: str = ""
+    paso_creacion_parcela: int = 1
     vertices_nueva_parcela: list[dict[str, str]] = []
     error_formulario: str = ""
     mensaje_formulario: str = ""
@@ -1469,6 +1544,37 @@ class DashboardState(rx.State):
     @rx.event
     def abrir_creacion_parcela(self):
         self.creando_parcela = True
+        self.paso_creacion_parcela = 1
+        self.error_formulario = ""
+        self.mensaje_formulario = ""
+
+    @rx.event
+    def avanzar_paso_creacion_parcela(self):
+        if self.paso_creacion_parcela not in (1, 2, 3):
+            return
+        error = validar_paso_creacion_parcela(
+            self.paso_creacion_parcela,
+            self.nuevo_nombre,
+            self.nuevo_municipio,
+            self.nueva_provincia,
+            self.nueva_area,
+            [
+                {"x": int(punto["x"]), "y": int(punto["y"])}
+                for punto in self.vertices_nueva_parcela
+            ],
+        )
+        if error:
+            self.error_formulario = error
+            self.mensaje_formulario = ""
+            return
+        self.paso_creacion_parcela += 1
+        self.error_formulario = ""
+        self.mensaje_formulario = ""
+
+    @rx.event
+    def retroceder_paso_creacion_parcela(self):
+        if self.paso_creacion_parcela > 1:
+            self.paso_creacion_parcela -= 1
         self.error_formulario = ""
         self.mensaje_formulario = ""
 
@@ -1498,49 +1604,29 @@ class DashboardState(rx.State):
         self.sector_id_pendiente_eliminar = ""
 
     @rx.event
-    def crear_parcela(self):
+    def crear_parcela(self, opcion_sectores: str):
         nombre = self.nuevo_nombre.strip()
         municipio = self.nuevo_municipio.strip()
         provincia = self.nueva_provincia.strip()
-        try:
-            area = float(self.nueva_area)
-        except ValueError:
-            self.error_formulario = "Escribe una superficie válida en m²."
-            self.mensaje_formulario = ""
-            return
-
-        if not nombre:
-            self.error_formulario = "Escribe un nombre para la parcela."
-            self.mensaje_formulario = ""
-            return
-        if len(nombre) > 80:
-            self.error_formulario = "El nombre no puede superar 80 caracteres."
-            self.mensaje_formulario = ""
-            return
-        if not municipio:
-            self.error_formulario = "Escribe el municipio de la parcela."
-            self.mensaje_formulario = ""
-            return
-        if len(municipio) > 80:
-            self.error_formulario = "El municipio no puede superar 80 caracteres."
-            self.mensaje_formulario = ""
-            return
-        if not provincia:
-            self.error_formulario = "Escribe la provincia de la parcela."
-            self.mensaje_formulario = ""
-            return
-        if len(provincia) > 80:
-            self.error_formulario = "La provincia no puede superar 80 caracteres."
-            self.mensaje_formulario = ""
-            return
-        if not math.isfinite(area) or area <= 0:
-            self.error_formulario = "La superficie debe ser mayor que 0 m²."
-            self.mensaje_formulario = ""
-            return
         vertices = [
             {"x": int(punto["x"]), "y": int(punto["y"])}
             for punto in self.vertices_nueva_parcela
         ]
+        for paso in (1, 2, 3, 4):
+            error = validar_paso_creacion_parcela(
+                paso,
+                nombre,
+                municipio,
+                provincia,
+                self.nueva_area,
+                vertices,
+                opcion_sectores,
+            )
+            if error:
+                self.error_formulario = error
+                self.mensaje_formulario = ""
+                return
+        area = float(self.nueva_area)
 
         parcela_id = str(max((int(p["id"]) for p in self.parcelas), default=0) + 1)
         try:
@@ -1557,29 +1643,49 @@ class DashboardState(rx.State):
             self.mensaje_formulario = ""
             return
         self.parcelas = [*self.parcelas, parcela]
-        sector_id = str(max((int(s["id"]) for s in self.sectores), default=0) + 1)
-        nuevo_sector = _crear_sector(
-            sector_id,
-            parcela_id,
-            "Sector 1",
-            "Sin cultivo",
-            "0",
-            "0",
-            "100",
-            "100",
-        )
-        _ubicar_etiqueta_sector(
-            nuevo_sector,
-            [(punto["x"], punto["y"]) for punto in vertices],
-        )
-        self.sectores = [*self.sectores, nuevo_sector]
+        if opcion_sectores == OPCION_SECTOR_UNICO:
+            sector_id = str(max((int(s["id"]) for s in self.sectores), default=0) + 1)
+            nuevo_sector = _crear_sector_inicial_parcela(
+                sector_id,
+                parcela_id,
+                vertices,
+                opcion_sectores,
+            )
+            if nuevo_sector is not None:
+                self.sectores = [*self.sectores, nuevo_sector]
         self.nuevo_nombre = ""
         self.nueva_area = ""
         self.nuevo_municipio = ""
         self.nueva_provincia = ""
+        self.paso_creacion_parcela = 1
         self.error_formulario = ""
-        self.mensaje_formulario = f"Parcela «{nombre}» añadida a esta maqueta."
         self.vertices_nueva_parcela = []
+        if opcion_sectores == OPCION_SECTOR_UNICO:
+            self.mensaje_formulario = (
+                f"Parcela «{nombre}» añadida a esta maqueta con un único sector."
+            )
+            return
+
+        self.mensaje_formulario = ""
+        self.creando_parcela = False
+        self.parcela_id_seleccionada = parcela_id
+        self.sector_id_seleccionado = ""
+        self.sector_abierto = False
+        self.modo_dibujo_sectores = True
+        self.vertices_sector_en_edicion = []
+        self.contorno_sector_cerrado = False
+        self.sectores_dibujados_temporales = []
+        self.error_dibujo_sector = ""
+        self.mensaje_dibujo_sector = "Dibuja y añade al menos un sector para terminar."
+        self.sector_id_redimensionar = ""
+        self.zoom_porcentaje = ZOOM_MINIMO
+        self.parcela_id_pendiente_eliminar = ""
+        self.sector_id_pendiente_eliminar = ""
+        self.mensaje_sensor = ""
+        self.meteorologia_actual = _meteorologia_vacia()
+        self.meteorologia_cargando = True
+        self.error_meteorologia = ""
+        return DashboardState.cargar_meteorologia(parcela_id)
 
     @rx.event
     def dividir_sector(self, orientacion: str):

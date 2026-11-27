@@ -5,6 +5,8 @@ from ..components.parcel_map import contorno_parcela_svg, parcela_map
 from ..components.sensor_card import sensor_card
 from ..state.dashboard_state import (
     CULTIVOS,
+    OPCION_DIVIDIR_SECTORES,
+    OPCION_SECTOR_UNICO,
     PUNTOS_CUADRICULA,
     SENSORES,
     ZOOM_MAXIMO,
@@ -328,49 +330,159 @@ def formulario_dibujo() -> rx.Component:
 def formulario_parcela() -> rx.Component:
     return rx.card(
         rx.vstack(
-            rx.heading("Datos de la parcela", size="4", color=colors.TEXT),
+            rx.heading("Crea tu parcela paso a paso", size="4", color=colors.TEXT),
             rx.text(
-                "Indica su superficie y dibuja el contorno en la cuadrícula. "
-                "Los cambios se guardan "
-                "solo durante esta sesión de demostración.",
+                "Te guiaremos en cuatro pasos; puedes volver atrás sin perder datos. "
+                "En esta maqueta, los cambios solo duran esta sesión de demostración.",
                 color=colors.TEXT,
                 size="2",
             ),
-            rx.input(
-                placeholder="Nombre de la parcela",
-                value=DashboardState.nuevo_nombre,
-                on_change=DashboardState.actualizar_nombre,
-                max_length=80,
-                width="100%",
-                aria_label="Nombre de la parcela",
+            rx.text(
+                "Paso ",
+                DashboardState.paso_creacion_parcela,
+                " de 4",
+                color=colors.TEXT,
+                size="2",
             ),
-            rx.input(
-                placeholder="Municipio",
-                value=DashboardState.nuevo_municipio,
-                on_change=DashboardState.actualizar_municipio,
-                max_length=80,
-                width="100%",
-                aria_label="Municipio de la parcela",
+            rx.cond(
+                DashboardState.paso_creacion_parcela == 1,
+                rx.vstack(
+                    rx.heading("Datos y ubicación", size="3", color=colors.TEXT),
+                    rx.input(
+                        placeholder="Nombre de la parcela",
+                        value=DashboardState.nuevo_nombre,
+                        on_change=DashboardState.actualizar_nombre,
+                        max_length=80,
+                        width="100%",
+                        aria_label="Nombre de la parcela",
+                    ),
+                    rx.input(
+                        placeholder="Municipio",
+                        value=DashboardState.nuevo_municipio,
+                        on_change=DashboardState.actualizar_municipio,
+                        max_length=80,
+                        width="100%",
+                        aria_label="Municipio de la parcela",
+                    ),
+                    rx.input(
+                        placeholder="Provincia",
+                        value=DashboardState.nueva_provincia,
+                        on_change=DashboardState.actualizar_provincia,
+                        max_length=80,
+                        width="100%",
+                        aria_label="Provincia de la parcela",
+                    ),
+                    spacing="3",
+                    align="start",
+                    width="100%",
+                ),
+                rx.cond(
+                    DashboardState.paso_creacion_parcela == 2,
+                    rx.vstack(
+                        rx.heading("Superficie", size="3", color=colors.TEXT),
+                        rx.text(
+                            "Indica el tamaño total de la parcela en metros cuadrados.",
+                            color=colors.TEXT,
+                            size="2",
+                        ),
+                        rx.input(
+                            placeholder="Superficie en m²",
+                            type="number",
+                            min="0.01",
+                            step="any",
+                            value=DashboardState.nueva_area,
+                            on_change=DashboardState.actualizar_area,
+                            width="100%",
+                            aria_label="Superficie de la parcela en metros cuadrados",
+                        ),
+                        spacing="3",
+                        align="start",
+                        width="100%",
+                    ),
+                    rx.cond(
+                        DashboardState.paso_creacion_parcela == 3,
+                        rx.vstack(
+                            rx.heading("Dibuja el contorno", size="3", color=colors.TEXT),
+                            rx.text(
+                                "Marca al menos tres vértices para cerrar el contorno.",
+                                color=colors.TEXT,
+                                size="2",
+                            ),
+                            formulario_dibujo(),
+                            spacing="3",
+                            align="start",
+                            width="100%",
+                        ),
+                        rx.vstack(
+                            rx.heading("Organiza los sectores", size="3", color=colors.TEXT),
+                            rx.text(
+                                "Elige si quieres mantener la parcela como una sola zona "
+                                "o dibujar varios sectores.",
+                                color=colors.TEXT,
+                                size="2",
+                            ),
+                            rx.grid(
+                                rx.vstack(
+                                    rx.button(
+                                        "Un sector para toda la parcela",
+                                        on_click=DashboardState.crear_parcela(
+                                            OPCION_SECTOR_UNICO
+                                        ),
+                                        aria_label="Añadir parcela con un solo sector",
+                                        color_scheme="green",
+                                        variant="soft",
+                                        width="100%",
+                                        min_height="136px",
+                                        padding="4",
+                                        font_size="16px",
+                                        white_space="normal",
+                                    ),
+                                    rx.text(
+                                        "Crea un sector que ocupa toda la superficie "
+                                        "de la parcela.",
+                                        color=colors.TEXT,
+                                        size="2",
+                                    ),
+                                    spacing="2",
+                                    align="center",
+                                    width="100%",
+                                ),
+                                rx.vstack(
+                                    rx.button(
+                                        "Dividir y dibujar sectores",
+                                        on_click=DashboardState.crear_parcela(
+                                            OPCION_DIVIDIR_SECTORES
+                                        ),
+                                        aria_label="Añadir parcela y dibujar sectores",
+                                        color_scheme="green",
+                                        variant="soft",
+                                        width="100%",
+                                        min_height="136px",
+                                        padding="4",
+                                        font_size="16px",
+                                        white_space="normal",
+                                    ),
+                                    rx.text(
+                                        "Abre el plano sin sectores para que dibujes "
+                                        "sus zonas.",
+                                        color=colors.TEXT,
+                                        size="2",
+                                    ),
+                                    spacing="2",
+                                    align="center",
+                                    width="100%",
+                                ),
+                                columns={"initial": "2"},
+                                spacing="3",
+                                width="100%",
+                            ),
+                            spacing="3",
+                            align="start",
+                            width="100%",
+                        ),
+                    ),
+                ),
             ),
-            rx.input(
-                placeholder="Provincia",
-                value=DashboardState.nueva_provincia,
-                on_change=DashboardState.actualizar_provincia,
-                max_length=80,
-                width="100%",
-                aria_label="Provincia de la parcela",
-            ),
-            rx.input(
-                placeholder="Superficie en m²",
-                type="number",
-                min="0.01",
-                step="any",
-                value=DashboardState.nueva_area,
-                on_change=DashboardState.actualizar_area,
-                width="100%",
-                aria_label="Superficie de la parcela en metros cuadrados",
-            ),
-            formulario_dibujo(),
             rx.cond(
                 DashboardState.error_formulario != "",
                 rx.callout(
@@ -391,11 +503,25 @@ def formulario_parcela() -> rx.Component:
                 ),
                 rx.fragment(),
             ),
-            rx.button(
-                "Añadir parcela",
-                on_click=DashboardState.crear_parcela,
+            rx.hstack(
+                rx.button(
+                    "Anterior",
+                    on_click=DashboardState.retroceder_paso_creacion_parcela,
+                    variant="soft",
+                    disabled=DashboardState.paso_creacion_parcela == 1,
+                ),
+                rx.spacer(),
+                rx.cond(
+                    DashboardState.paso_creacion_parcela < 4,
+                    rx.button(
+                        "Continuar",
+                        on_click=DashboardState.avanzar_paso_creacion_parcela,
+                        color_scheme="green",
+                    ),
+                    rx.fragment(),
+                ),
                 width="100%",
-                color_scheme="green",
+                align="center",
             ),
             spacing="3",
             align="start",
@@ -783,11 +909,6 @@ def formulario_dibujo_sectores() -> rx.Component:
                 ),
                 rx.fragment(),
             ),
-            rx.button(
-                "Cancelar",
-                on_click=DashboardState.cancelar_dibujo_sectores,
-                variant="soft",
-            ),
             width="100%",
             wrap="wrap",
         ),
@@ -860,45 +981,83 @@ def detalle_parcela() -> rx.Component:
             width="100%",
         ),
         rx.vstack(
-            rx.hstack(
+            rx.vstack(
                 rx.heading("Sectores", size="5", color=colors.TEXT),
-                rx.spacer(),
                 rx.text(
                     "Pulsa un sector para abrir sus mediciones.",
                     color=colors.TEXT,
                     size="2",
                 ),
+                spacing="1",
+                align="start",
                 width="100%",
-                align="center",
-                wrap="wrap",
             ),
-            rx.cond(
-                DashboardState.modo_dibujo_sectores,
-                formulario_dibujo_sectores(),
-                rx.vstack(
-                    rx.button(
-                        "Añadir sectores",
-                        on_click=DashboardState.iniciar_dibujo_sectores,
-                        color_scheme="green",
-                        variant="soft",
-                    ),
-                    parcela_map(),
-                    rx.text(
-                        "Los sectores se dibujan dentro del contorno de la parcela. "
-                        "Se permiten huecos, pero no solapamientos.",
-                        color=colors.TEXT,
-                        size="2",
-                    ),
-                    spacing="3",
-                    align="start",
-                    width="100%",
+            rx.vstack(
+                rx.button(
+                    "Añadir sectores",
+                    on_click=DashboardState.iniciar_dibujo_sectores,
+                    color_scheme="green",
+                    variant="soft",
                 ),
+                parcela_map(),
+                rx.text(
+                    "Los sectores se dibujan dentro del contorno de la parcela. "
+                    "Se permiten huecos, pero no solapamientos.",
+                    color=colors.TEXT,
+                    size="2",
+                ),
+                spacing="3",
+                align="start",
+                width="100%",
             ),
             spacing="3",
             align="start",
             width="100%",
         ),
         spacing="6",
+        width="100%",
+    )
+
+
+def pantalla_dibujo_sectores() -> rx.Component:
+    return rx.vstack(
+        rx.button(
+            "← Volver a la parcela",
+            on_click=DashboardState.cancelar_dibujo_sectores,
+            variant="soft",
+            align_self="start",
+        ),
+        rx.heading(
+            rx.cond(
+                DashboardState.sector_id_redimensionar != "",
+                "Redimensionar sector",
+                "Distribuir sectores",
+            ),
+            size="7",
+            color=colors.TEXT,
+        ),
+        rx.card(
+            rx.vstack(
+                rx.heading(
+                    DashboardState.parcela_seleccionada["name"],
+                    size="4",
+                    color=colors.TEXT,
+                ),
+                rx.text(
+                    "Marca los vértices en la cuadrícula para definir cada sector. "
+                    "El dibujo se guarda al terminar la distribución.",
+                    color=colors.TEXT,
+                    size="2",
+                ),
+                formulario_dibujo_sectores(),
+                spacing="3",
+                align="start",
+                width="100%",
+            ),
+            width="100%",
+        ),
+        spacing="4",
+        align="start",
         width="100%",
     )
 
@@ -1135,9 +1294,13 @@ def dashboard() -> rx.Component:
                     ),
                 ),
                 rx.cond(
-                    DashboardState.sector_abierto,
-                    detalle_sector(),
-                    detalle_parcela(),
+                    DashboardState.modo_dibujo_sectores,
+                    pantalla_dibujo_sectores(),
+                    rx.cond(
+                        DashboardState.sector_abierto,
+                        detalle_sector(),
+                        detalle_parcela(),
+                    ),
                 ),
             ),
             spacing="6",

@@ -21,9 +21,93 @@ from agrotechEFA2026.state.dashboard_state import (
     dividir_sector,
     eliminar_parcela_de_datos,
     eliminar_sector_de_datos,
+    _crear_sector_inicial_parcela,
+    OPCION_DIVIDIR_SECTORES,
+    OPCION_SECTOR_UNICO,
     reemplazar_geometria_sector,
+    validar_paso_creacion_parcela,
     validar_sector_dibujado,
 )
+
+
+@pytest.mark.parametrize(
+    ("nombre", "municipio", "provincia", "esperado"),
+    [
+        ("", "Motril", "Granada", "Escribe un nombre para la parcela."),
+        ("Huerto", "", "Granada", "Escribe el municipio de la parcela."),
+        ("Huerto", "Motril", "", "Escribe la provincia de la parcela."),
+    ],
+)
+def test_paso_datos_parcela_exige_nombre_y_ubicacion(
+    nombre, municipio, provincia, esperado
+):
+    assert validar_paso_creacion_parcela(
+        1, nombre, municipio, provincia, "100"
+    ) == esperado
+
+
+@pytest.mark.parametrize("superficie", ["", "abc", "0", "-2", "nan", "inf"])
+def test_paso_superficie_rechaza_valores_no_validos(superficie):
+    assert validar_paso_creacion_parcela(
+        2, "Huerto", "Motril", "Granada", superficie
+    ) != ""
+
+
+def test_pasos_datos_y_superficie_aceptan_datos_validos():
+    assert validar_paso_creacion_parcela(
+        1, "Huerto", "Motril", "Granada", "100"
+    ) == ""
+    assert validar_paso_creacion_parcela(
+        2, "Huerto", "Motril", "Granada", "100"
+    ) == ""
+
+
+def test_paso_contorno_exige_un_poligono_valido():
+    assert validar_paso_creacion_parcela(
+        3, "Huerto", "Motril", "Granada", "100"
+    ) == "Añade al menos tres vértices para cerrar el contorno."
+
+
+@pytest.mark.parametrize(
+    "opcion",
+    [OPCION_SECTOR_UNICO, OPCION_DIVIDIR_SECTORES],
+)
+def test_paso_sectores_exige_una_eleccion_valida(opcion):
+    assert validar_paso_creacion_parcela(
+        4, "Huerto", "Motril", "Granada", "100", opcion_sectores=opcion
+    ) == ""
+
+
+def test_paso_sectores_no_acepta_la_opcion_pendiente():
+    assert validar_paso_creacion_parcela(
+        4, "Huerto", "Motril", "Granada", "100"
+    ) == "Elige si quieres dejar un sector único o dibujar varios."
+
+
+def test_opcion_de_sector_unico_crea_un_sector_de_superficie_completa():
+    sector = _crear_sector_inicial_parcela(
+        "10",
+        "7",
+        [{"x": 7, "y": 7}, {"x": 93, "y": 7}, {"x": 93, "y": 93}],
+        OPCION_SECTOR_UNICO,
+    )
+
+    assert sector is not None
+    assert (sector["left"], sector["top"], sector["width"], sector["height"]) == (
+        "0",
+        "0",
+        "100",
+        "100",
+    )
+
+
+def test_opcion_de_division_no_crea_un_sector_inicial():
+    assert _crear_sector_inicial_parcela(
+        "10",
+        "7",
+        [{"x": 7, "y": 7}, {"x": 93, "y": 7}, {"x": 93, "y": 93}],
+        OPCION_DIVIDIR_SECTORES,
+    ) is None
 
 
 @pytest.mark.parametrize(
