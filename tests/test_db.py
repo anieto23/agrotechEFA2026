@@ -56,6 +56,10 @@ def test_seed_crea_lo_del_contrato(s, claves):
     assert len(s.exec(select(Sector)).all()) == 3
     assert len(s.exec(select(Sensor)).all()) == 12
     assert len(s.exec(select(ParcelViewer)).all()) == 3
+    assert {
+        (parcela.municipality, parcela.province)
+        for parcela in s.exec(select(Parcel))
+    } == {("Motril", "Granada")}
     assert {c.name for c in s.exec(select(Crop))} == set(seed.CULTIVOS_DEMO)
     # No hay óptimos inventados: se rellenan cuando haya fuentes
     assert s.exec(select(CropRange)).all() == []

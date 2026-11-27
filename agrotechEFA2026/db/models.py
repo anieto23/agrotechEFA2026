@@ -56,6 +56,8 @@ class Parcel(SQLModel, table=True):
     kind: str = "outdoor"
     area_m2: float
     shape: str = "rectangle"
+    province: str
+    municipality: str
     # Solo si shape es «drawn»: vértices [[x, y], ...] en % del plano (0-100), como los dibuja el panel
     outline: Optional[list[list[float]]] = Field(default=None, sa_type=JSON)
     location: Optional[str] = None

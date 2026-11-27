@@ -1,9 +1,11 @@
+import asyncio
 import math
 import re
 
 import reflex as rx
 
 from ..components import colors
+from ..services.meteorologia import ErrorMeteorologia, obtener_meteorologia_actual
 
 FORMAS = {
     "rectangulo": "Rectángulo",
@@ -774,6 +776,8 @@ def _crear_parcela_dibujada(
     nombre: str,
     area: float,
     vertices: list[dict[str, int]],
+    municipio: str,
+    provincia: str,
     alerta_demo: str = "",
 ) -> dict[str, str]:
     return {
@@ -783,6 +787,8 @@ def _crear_parcela_dibujada(
         "shape": "dibujada",
         "shape_label": FORMAS["dibujada"],
         "outline": construir_contorno(vertices),
+        "municipality": municipio,
+        "province": provincia,
         "stroke_points": " ".join(
             f'{vertice["x"]},{vertice["y"]}' for vertice in vertices
         ),
@@ -797,6 +803,8 @@ def _crear_parcelas_demo() -> list[dict[str, str]]:
             "Huerto de prácticas",
             1200,
             [(7, 7), (93, 7), (93, 93), (7, 93)],
+            "Motril",
+            "Granada",
             "warning",
         ),
         (
@@ -813,6 +821,8 @@ def _crear_parcelas_demo() -> list[dict[str, str]]:
                 (7, 79),
                 (7, 21),
             ],
+            "Motril",
+            "Granada",
             "danger",
         ),
         (
@@ -820,6 +830,8 @@ def _crear_parcelas_demo() -> list[dict[str, str]]:
             "Parcela de frutales",
             860,
             [(21, 7), (79, 7), (93, 50), (79, 93), (21, 93), (7, 50)],
+            "Motril",
+            "Granada",
             "",
         ),
     )
@@ -829,10 +841,25 @@ def _crear_parcelas_demo() -> list[dict[str, str]]:
             nombre,
             area,
             [{"x": x, "y": y} for x, y in vertices],
+            municipio,
+            provincia,
             alerta_demo,
         )
-        for parcela_id, nombre, area, vertices, alerta_demo in parcelas
+        for parcela_id, nombre, area, vertices, municipio, provincia, alerta_demo in parcelas
     ]
+
+
+def _meteorologia_vacia() -> dict[str, str]:
+    return {
+        "temperatura": "",
+        "sensacion": "",
+        "humedad": "",
+        "precipitacion": "",
+        "viento": "",
+        "condicion": "",
+        "icono": "",
+        "actualizado": "",
+    }
 
 
 class DashboardState(rx.State):
@@ -857,9 +884,15 @@ class DashboardState(rx.State):
 
     nuevo_nombre: str = ""
     nueva_area: str = ""
+    nuevo_municipio: str = ""
+    nueva_provincia: str = ""
     vertices_nueva_parcela: list[dict[str, str]] = []
     error_formulario: str = ""
     mensaje_formulario: str = ""
+
+    meteorologia_actual: dict[str, str] = _meteorologia_vacia()
+    meteorologia_cargando: bool = False
+    error_meteorologia: str = ""
 
     tipo_sensor_nuevo: str = "Temperatura"
     mensaje_sensor: str = ""
@@ -975,6 +1008,14 @@ class DashboardState(rx.State):
     @rx.event
     def actualizar_area(self, valor: str):
         self.nueva_area = valor
+
+    @rx.event
+    def actualizar_municipio(self, valor: str):
+        self.nuevo_municipio = valor
+
+    @rx.event
+    def actualizar_provincia(self, valor: str):
+        self.nueva_provincia = valor
 
     @rx.event
     def agregar_vertice(self, x: int, y: int):
@@ -1359,6 +1400,44 @@ class DashboardState(rx.State):
         ]
         self.sector_id_seleccionado = sectores[0]["id"] if sectores else ""
         self.sector_abierto = False
+        self.meteorologia_actual = _meteorologia_vacia()
+        self.meteorologia_cargando = True
+        self.error_meteorologia = ""
+        return DashboardState.cargar_meteorologia(parcela_id)
+
+    @rx.event(background=True)
+    async def cargar_meteorologia(self, parcela_id: str):
+        async with self:
+            if self.parcela_id_seleccionada != parcela_id:
+                return
+            parcela = next(
+                (item for item in self.parcelas if item["id"] == parcela_id),
+                None,
+            )
+            if parcela is None:
+                return
+            municipio = parcela["municipality"]
+            provincia = parcela["province"]
+            self.meteorologia_cargando = True
+            self.error_meteorologia = ""
+
+        try:
+            meteorologia = await asyncio.to_thread(
+                obtener_meteorologia_actual,
+                municipio,
+                provincia,
+            )
+        except ErrorMeteorologia as error:
+            async with self:
+                if self.parcela_id_seleccionada == parcela_id:
+                    self.error_meteorologia = str(error)
+                    self.meteorologia_cargando = False
+            return
+
+        async with self:
+            if self.parcela_id_seleccionada == parcela_id:
+                self.meteorologia_actual = meteorologia
+                self.meteorologia_cargando = False
 
     @rx.event
     def volver_al_panel(self):
@@ -1374,6 +1453,9 @@ class DashboardState(rx.State):
         self.creando_parcela = False
         self.sector_id_pendiente_eliminar = ""
         self.sector_abierto = False
+        self.meteorologia_actual = _meteorologia_vacia()
+        self.meteorologia_cargando = False
+        self.error_meteorologia = ""
 
     @rx.event
     def abrir_creacion_parcela(self):
@@ -1409,6 +1491,8 @@ class DashboardState(rx.State):
     @rx.event
     def crear_parcela(self):
         nombre = self.nuevo_nombre.strip()
+        municipio = self.nuevo_municipio.strip()
+        provincia = self.nueva_provincia.strip()
         try:
             area = float(self.nueva_area)
         except ValueError:
@@ -1422,6 +1506,22 @@ class DashboardState(rx.State):
             return
         if len(nombre) > 80:
             self.error_formulario = "El nombre no puede superar 80 caracteres."
+            self.mensaje_formulario = ""
+            return
+        if not municipio:
+            self.error_formulario = "Escribe el municipio de la parcela."
+            self.mensaje_formulario = ""
+            return
+        if len(municipio) > 80:
+            self.error_formulario = "El municipio no puede superar 80 caracteres."
+            self.mensaje_formulario = ""
+            return
+        if not provincia:
+            self.error_formulario = "Escribe la provincia de la parcela."
+            self.mensaje_formulario = ""
+            return
+        if len(provincia) > 80:
+            self.error_formulario = "La provincia no puede superar 80 caracteres."
             self.mensaje_formulario = ""
             return
         if not math.isfinite(area) or area <= 0:
@@ -1440,6 +1540,8 @@ class DashboardState(rx.State):
                 nombre,
                 area,
                 vertices,
+                municipio,
+                provincia,
             )
         except ValueError as error:
             self.error_formulario = str(error)
@@ -1464,6 +1566,8 @@ class DashboardState(rx.State):
         self.sectores = [*self.sectores, nuevo_sector]
         self.nuevo_nombre = ""
         self.nueva_area = ""
+        self.nuevo_municipio = ""
+        self.nueva_provincia = ""
         self.error_formulario = ""
         self.mensaje_formulario = f"Parcela «{nombre}» añadida a esta maqueta."
         self.vertices_nueva_parcela = []

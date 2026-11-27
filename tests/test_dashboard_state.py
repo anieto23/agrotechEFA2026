@@ -76,10 +76,13 @@ def test_nueva_parcela_se_crea_siempre_con_forma_dibujada_y_contorno():
             {"x": 50, "y": 50},
             {"x": 7, "y": 50},
         ],
+        "Motril",
+        "Granada",
     )
 
     assert parcela["shape"] == "dibujada"
     assert parcela["shape_label"] == "Dibujada"
+    assert (parcela["municipality"], parcela["province"]) == ("Motril", "Granada")
     assert parcela["demo_alert"] == ""
     assert parcela["outline"] == (
         "polygon(7% 7%, 50% 7%, 50% 50%, 7% 50%)"

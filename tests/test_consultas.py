@@ -73,13 +73,20 @@ def test_usuario_inexistente(motor):
 
 def _sector_nuevo() -> int:
     """Crea una parcela de prueba y devuelve el id de su único sector (sin sensores)."""
-    parcela = c.crear_parcela(AGRICULTOR, "Huerto", "outdoor", 500, "rectangle")
+    parcela = c.crear_parcela(
+        AGRICULTOR, "Huerto", "outdoor", 500, "rectangle",
+        municipio="Motril", provincia="Granada",
+    )
     return c.listar_sectores(AGRICULTOR, parcela.id)[0].id
 
 
 def test_crear_parcela_con_su_primer_sector(motor):
-    p = c.crear_parcela(AGRICULTOR, "  Huerto  ", "indoor", 1200, "circle")
+    p = c.crear_parcela(
+        AGRICULTOR, "  Huerto  ", "indoor", 1200, "circle",
+        municipio=" Motril ", provincia=" Granada ",
+    )
     assert (p.name, p.kind, p.area_m2, p.shape, p.owner_id) == ("Huerto", "indoor", 1200, "circle", AGRICULTOR)
+    assert (p.municipality, p.province) == ("Motril", "Granada")
     [sector] = c.listar_sectores(AGRICULTOR, p.id)
     assert (sector.name, sector.left_pct, sector.top_pct, sector.width_pct, sector.height_pct) == (
         "Sector 1", 0, 0, 100, 100)
@@ -99,16 +106,37 @@ def test_crear_parcela_con_su_primer_sector(motor):
 )
 def test_crear_parcela_con_datos_malos(motor, nombre, tipo, area, forma):
     with pytest.raises(ValueError):
-        c.crear_parcela(AGRICULTOR, nombre, tipo, area, forma)
+        c.crear_parcela(
+            AGRICULTOR, nombre, tipo, area, forma,
+            municipio="Motril", provincia="Granada",
+        )
+
+
+@pytest.mark.parametrize(
+    "municipio, provincia, falta",
+    [("", "Granada", "municipio"), ("Motril", "", "provincia")],
+)
+def test_crear_parcela_exige_municipio_y_provincia(motor, municipio, provincia, falta):
+    with pytest.raises(ValueError, match=falta):
+        c.crear_parcela(
+            AGRICULTOR, "Huerto", "outdoor", 100, "rectangle",
+            municipio=municipio, provincia=provincia,
+        )
 
 
 CUADRADO = [[10, 10], [90, 10], [90, 90], [10, 90]]
 
 
 def test_crear_parcela_dibujada_guarda_su_contorno(motor):
-    p = c.crear_parcela(AGRICULTOR, "Bancal", "outdoor", 300, "drawn", CUADRADO)
+    p = c.crear_parcela(
+        AGRICULTOR, "Bancal", "outdoor", 300, "drawn",
+        municipio="Motril", provincia="Granada", contorno=CUADRADO,
+    )
     assert c.obtener_parcela(AGRICULTOR, p.id).outline == CUADRADO
-    assert c.crear_parcela(AGRICULTOR, "Otra", "outdoor", 300, "square").outline is None
+    assert c.crear_parcela(
+        AGRICULTOR, "Otra", "outdoor", 300, "square",
+        municipio="Motril", provincia="Granada",
+    ).outline is None
 
 
 @pytest.mark.parametrize(
@@ -127,12 +155,18 @@ def test_crear_parcela_dibujada_guarda_su_contorno(motor):
 )
 def test_contorno_no_valido(motor, contorno, motivo):
     with pytest.raises(ValueError, match=motivo):
-        c.crear_parcela(AGRICULTOR, "Bancal", "outdoor", 300, "drawn", contorno)
+        c.crear_parcela(
+            AGRICULTOR, "Bancal", "outdoor", 300, "drawn",
+            municipio="Motril", provincia="Granada", contorno=contorno,
+        )
 
 
 def test_contorno_solo_en_parcelas_dibujadas(motor):
     with pytest.raises(ValueError, match="dibujada"):
-        c.crear_parcela(AGRICULTOR, "Bancal", "outdoor", 300, "square", CUADRADO)
+        c.crear_parcela(
+            AGRICULTOR, "Bancal", "outdoor", 300, "square",
+            municipio="Motril", provincia="Granada", contorno=CUADRADO,
+        )
 
 
 def test_contorno_concavo_es_valido():
@@ -143,7 +177,10 @@ def test_contorno_concavo_es_valido():
 
 def test_tecnico_no_crea_parcelas(motor):
     with pytest.raises(PermissionError):
-        c.crear_parcela(TECNICO, "X", "indoor", 10, "square")
+        c.crear_parcela(
+            TECNICO, "X", "indoor", 10, "square",
+            municipio="Motril", provincia="Granada",
+        )
 
 
 def test_eliminar_parcela_borra_todo_lo_suyo(motor):

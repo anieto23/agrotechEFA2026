@@ -345,6 +345,22 @@ def formulario_parcela() -> rx.Component:
                 aria_label="Nombre de la parcela",
             ),
             rx.input(
+                placeholder="Municipio",
+                value=DashboardState.nuevo_municipio,
+                on_change=DashboardState.actualizar_municipio,
+                max_length=80,
+                width="100%",
+                aria_label="Municipio de la parcela",
+            ),
+            rx.input(
+                placeholder="Provincia",
+                value=DashboardState.nueva_provincia,
+                on_change=DashboardState.actualizar_provincia,
+                max_length=80,
+                width="100%",
+                aria_label="Provincia de la parcela",
+            ),
+            rx.input(
                 placeholder="Superficie en m²",
                 type="number",
                 min="0.01",
@@ -418,6 +434,150 @@ def tarjeta_media(media: dict[str, rx.Var]) -> rx.Component:
         media["icon"],
         media["color"],
         badge="Media",
+    )
+
+
+def dato_meteorologico(etiqueta: str, valor: rx.Var, unidad: str) -> rx.Component:
+    return rx.card(
+        rx.vstack(
+            rx.text(etiqueta, color=colors.TEXT, size="2"),
+            rx.text(valor, " ", unidad, color=colors.TEXT, size="4", weight="bold"),
+            spacing="1",
+            align="start",
+        ),
+        width="100%",
+    )
+
+
+def widget_meteorologico() -> rx.Component:
+    actual = DashboardState.meteorologia_actual
+    return rx.card(
+        rx.vstack(
+            rx.hstack(
+                rx.heading("Meteorología actual", size="5", color=colors.TEXT),
+                rx.spacer(),
+                rx.button(
+                    "Actualizar",
+                    on_click=DashboardState.cargar_meteorologia(
+                        DashboardState.parcela_id_seleccionada
+                    ),
+                    disabled=DashboardState.meteorologia_cargando,
+                    variant="soft",
+                ),
+                width="100%",
+                align="center",
+                wrap="wrap",
+            ),
+            rx.text(
+                DashboardState.parcela_seleccionada["municipality"],
+                ", ",
+                DashboardState.parcela_seleccionada["province"],
+                color=colors.TEXT,
+                size="2",
+            ),
+            rx.cond(
+                DashboardState.meteorologia_cargando,
+                rx.text(
+                    "Consultando las condiciones actuales…",
+                    color=colors.TEXT,
+                    size="3",
+                    aria_live="polite",
+                ),
+                rx.cond(
+                    DashboardState.error_meteorologia != "",
+                    rx.callout(
+                        DashboardState.error_meteorologia,
+                        icon="triangle_alert",
+                        color_scheme="red",
+                        width="100%",
+                    ),
+                    rx.cond(
+                        actual["actualizado"] != "",
+                        rx.vstack(
+                            rx.hstack(
+                                rx.text(actual["icono"], size="7"),
+                                rx.vstack(
+                                    rx.heading(
+                                        actual["temperatura"],
+                                        " °C",
+                                        size="7",
+                                        color=colors.TEXT,
+                                    ),
+                                    rx.text(
+                                        actual["condicion"],
+                                        color=colors.TEXT,
+                                        size="3",
+                                    ),
+                                    spacing="1",
+                                    align="start",
+                                ),
+                                spacing="3",
+                                align="center",
+                            ),
+                            rx.grid(
+                                dato_meteorologico(
+                                    "Sensación térmica",
+                                    actual["sensacion"],
+                                    "°C",
+                                ),
+                                dato_meteorologico(
+                                    "Humedad",
+                                    actual["humedad"],
+                                    "%",
+                                ),
+                                dato_meteorologico(
+                                    "Precipitación",
+                                    actual["precipitacion"],
+                                    "mm",
+                                ),
+                                dato_meteorologico(
+                                    "Viento",
+                                    actual["viento"],
+                                    "km/h",
+                                ),
+                                columns={"initial": "2", "sm": "4"},
+                                spacing="2",
+                                width="100%",
+                            ),
+                            rx.text(
+                                "Actualizado: ",
+                                actual["actualizado"],
+                                color=colors.TEXT,
+                                size="1",
+                            ),
+                            spacing="3",
+                            align="start",
+                            width="100%",
+                        ),
+                        rx.text(
+                            "Todavía no hay datos meteorológicos.",
+                            color=colors.TEXT,
+                            size="3",
+                        ),
+                    ),
+                ),
+            ),
+            rx.text(
+                "Datos de ",
+                rx.link(
+                    "Open-Meteo",
+                    href="https://open-meteo.com/",
+                    is_external=True,
+                ),
+                " · ",
+                rx.link(
+                    "CC BY 4.0",
+                    href="https://creativecommons.org/licenses/by/4.0/",
+                    is_external=True,
+                ),
+                color=colors.TEXT,
+                size="1",
+            ),
+            spacing="3",
+            align="start",
+            width="100%",
+        ),
+        width="100%",
     )
 
 
@@ -665,6 +825,13 @@ def detalle_parcela() -> rx.Component:
                         color=colors.TEXT,
                         size="2",
                     ),
+                    rx.text(
+                        DashboardState.parcela_seleccionada["municipality"],
+                        ", ",
+                        DashboardState.parcela_seleccionada["province"],
+                        color=colors.TEXT,
+                        size="2",
+                    ),
                     spacing="1",
                     align="start",
                 ),
@@ -673,6 +840,7 @@ def detalle_parcela() -> rx.Component:
             ),
             width="100%",
         ),
+        widget_meteorologico(),
         rx.vstack(
             rx.heading("Media de la parcela", size="5", color=colors.TEXT),
             rx.text(
