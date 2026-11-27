@@ -19,6 +19,7 @@ NOMBRES_MEDIDA = {
     "air_humidity": "Humedad del aire",
     "soil_moisture": "Humedad del suelo",
     "light": "Luz",
+    "ph": "Acidez del suelo",
 }
 # Margen para relojes un poco adelantados; más allá es un error del aparato
 MARGEN_FUTURO = timedelta(minutes=5)

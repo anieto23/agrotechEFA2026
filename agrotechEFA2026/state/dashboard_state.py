@@ -38,6 +38,7 @@ SENSORES = (
     ("soil_moisture", "Humedad del suelo", "%", "droplets", colors.SENSOR["humedad_suelo"]),
     ("air_humidity", "Humedad ambiental", "%", "cloud", colors.SENSOR["humedad_ambiental"]),
     ("light", "Luminosidad", "lx", "sun", colors.SENSOR["luminosidad"]),
+    ("ph", "pH del suelo", "pH", "flask-conical", colors.SENSOR["ph"]),
 )
 
 
@@ -725,48 +726,56 @@ def _crear_sectores_demo() -> list[dict[str, str]]:
             "soil_moisture": "42",
             "air_humidity": "61",
             "light": "18500",
+            "ph": "6.4",
         }, "warning"),
         _crear_sector("2", "1", "Sector 2", "Tomate", "50", "0", "50", "50", {
             "temperature": "23.8",
             "soil_moisture": "45",
             "air_humidity": "58",
             "light": "17700",
+            "ph": "6.6",
         }),
         _crear_sector("3", "1", "Sector 3", "Aguacate", "0", "50", "50", "50", {
             "temperature": "25.1",
             "soil_moisture": "49",
             "air_humidity": "63",
             "light": "19100",
+            "ph": "6.7",
         }),
         _crear_sector("4", "1", "Sector 4", "Aguacate", "50", "50", "50", "50", {
             "temperature": "24.2",
             "soil_moisture": "47",
             "air_humidity": "60",
             "light": "18200",
+            "ph": "6.5",
         }),
         _crear_sector("5", "2", "Sector 1", "Tomate", "0", "0", "50", "100", {
             "temperature": "26.0",
             "soil_moisture": "40",
             "air_humidity": "57",
             "light": "16900",
+            "ph": "6.3",
         }, "danger"),
         _crear_sector("6", "2", "Sector 2", "Tomate", "50", "0", "50", "100", {
             "temperature": "25.4",
             "soil_moisture": "44",
             "air_humidity": "59",
             "light": "17300",
+            "ph": "6.5",
         }),
         _crear_sector("7", "3", "Sector 1", "Mango", "0", "0", "50", "100", {
             "temperature": "27.1",
             "soil_moisture": "46",
             "air_humidity": "54",
             "light": "19800",
+            "ph": "6.8",
         }),
         _crear_sector("8", "3", "Sector 2", "Chirimoya", "50", "0", "50", "100", {
             "temperature": "26.3",
             "soil_moisture": "51",
             "air_humidity": "56",
             "light": "18700",
+            "ph": "6.6",
         }),
     ]
 

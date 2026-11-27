@@ -1,6 +1,6 @@
 """Simulador de sensores de Agrotech.
 
-Genera lecturas realistas (temperatura, humedad del aire, humedad del suelo, luz)
+Genera lecturas simuladas (temperatura, humedad del aire, humedad del suelo, luz y pH)
 de 3 parcelas de la Costa Tropical y las imprime, las guarda o las envía a la API.
 
 Ejemplos:
@@ -26,7 +26,9 @@ TIPOS = {
     "air_humidity": ("%", 0.0, 100.0),
     "soil_moisture": ("%", 0.0, 100.0),
     "light": ("lx", 0.0, 120000.0),
+    "ph": ("pH", 0.0, 14.0),
 }
+TIPOS_BASE = ("temperature", "air_humidity", "soil_moisture", "light")
 # Temperatura media mensual en Motril (ene..dic)
 TEMP_MES = [12.5, 13.0, 14.5, 16.0, 19.0, 22.5, 25.5, 26.5, 24.0, 20.0, 16.0, 13.5]
 
@@ -50,8 +52,10 @@ PARCELAS = [
 
 
 def sensor_id(parcela: Parcela, tipo: str) -> int:
-    # shortcut: ids provisionales (4 por parcela), cambiar cuando A fije los ids reales en el contrato
-    return (parcela.id - 1) * 4 + list(TIPOS).index(tipo) + 1
+    # Conserva los ids existentes; los sensores pH se añaden después de los 12 originales.
+    if tipo == "ph":
+        return len(PARCELAS) * len(TIPOS_BASE) + parcela.id
+    return (parcela.id - 1) * len(TIPOS_BASE) + TIPOS_BASE.index(tipo) + 1
 
 
 class Simulador:
@@ -62,6 +66,7 @@ class Simulador:
         self.rng = rng
         self.sequia = sequia
         self.suelo = parcela.umbral_suelo + 8 if sequia else 62.0
+        self.ph = self.rng.uniform(6.0, 7.0)
         self.dia = None
         self.nubes = 1.0  # 1 = despejado
         self.llueve = False
@@ -110,6 +115,7 @@ class Simulador:
             "air_humidity": round(aire, 1),
             "soil_moisture": round(self.suelo + self.rng.gauss(0, 0.2), 1),
             "light": round(luz),
+            "ph": round(self.ph + self.rng.gauss(0, 0.02), 2),
         }
 
 

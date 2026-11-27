@@ -5,11 +5,12 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
 from agrotechEFA2026.api import api
-from agrotechEFA2026.db.consultas import generar_clave_sector
+from agrotechEFA2026.db.consultas import generar_clave_sector, ultimas_lecturas
 from agrotechEFA2026.db.models import Alert, Crop, CropRange, SensorData
 
 SUELO = 3  # humedad del suelo del invernadero, umbral bajo 40 %
 TEMPERATURA = 1
+PH = 13
 
 
 @pytest.fixture
@@ -33,6 +34,30 @@ def test_guarda_la_lectura_del_simulador(cliente, claves, motor):
     assert r.json()["timestamp"].startswith("2026-10-26T12:34:56")  # pasada a UTC
     with Session(motor) as s:
         assert s.exec(select(SensorData)).one().value == 55.0
+
+
+@pytest.mark.parametrize("value", [0.0, 14.0])
+def test_guarda_ph_en_los_limites_de_la_escala_sin_inventar_optimos(cliente, claves, value):
+    respuesta = _enviar(cliente, claves, sensor_id=PH, type="ph", unit="pH", value=value)
+
+    assert respuesta.status_code == 201, respuesta.text
+    assert respuesta.json()["alert"] is None
+
+
+def test_ph_sin_umbral_ni_fuente_queda_sin_rango_y_no_alerta(cliente, claves):
+    respuesta = _enviar(cliente, claves, sensor_id=PH, type="ph", unit="pH", value=6.5)
+
+    assert respuesta.status_code == 201, respuesta.text
+    assert respuesta.json()["alert"] is None
+    ph = next(estado for estado in ultimas_lecturas(1, 1) if estado.type == "ph")
+    assert ph.status == "no_range"
+
+
+@pytest.mark.parametrize("value", [-0.1, 14.1])
+def test_rechaza_ph_fuera_de_la_escala(cliente, claves, value):
+    respuesta = _enviar(cliente, claves, sensor_id=PH, type="ph", unit="pH", value=value)
+
+    assert respuesta.status_code == 422
 
 
 def test_lectura_baja_crea_alerta_una_sola_vez(cliente, claves, motor):

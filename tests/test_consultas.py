@@ -247,6 +247,10 @@ def test_crear_sensor_y_validar_umbrales(motor):
     with pytest.raises(ValueError, match="ya tiene"):
         c.crear_sensor(AGRICULTOR, sector_id, "temperature")  # uno de cada tipo por sector
     with pytest.raises(ValueError):
+        c.crear_sensor(AGRICULTOR, sector_id, "ph", -0.1, 14)
+    ph = c.crear_sensor(AGRICULTOR, sector_id, "ph", 5.5, 7.5)
+    assert (ph.type, ph.unit, ph.threshold_low, ph.threshold_high) == ("ph", "pH", 5.5, 7.5)
+    with pytest.raises(ValueError, match="ya tiene"):
         c.crear_sensor(AGRICULTOR, sector_id, "ph")
     with pytest.raises(ValueError):
         c.crear_sensor(AGRICULTOR, sector_id, "air_humidity", 80, 20)  # bajo mayor que alto
@@ -260,7 +264,7 @@ def test_crear_sensor_y_validar_umbrales(motor):
 
 def test_ultimas_lecturas_sin_datos(motor):
     estados = c.ultimas_lecturas(TECNICO, INVERNADERO)
-    assert len(estados) == 4
+    assert len(estados) == 5
     assert {e.status for e in estados} == {"no_data"}
 
 

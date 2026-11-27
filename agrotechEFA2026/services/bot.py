@@ -21,7 +21,7 @@ from . import riego, telegram
 
 ICONOS = {"ok": "✅", "low": "🔻", "high": "🔺", "no_data": "❔", "no_range": "➖"}
 NOMBRES = {"temperature": "Temperatura", "air_humidity": "Humedad del aire",
-           "soil_moisture": "Humedad del suelo", "light": "Luz"}
+           "soil_moisture": "Humedad del suelo", "light": "Luz", "ph": "pH del suelo"}
 AYUDA = ("Pregúntame «¿cómo va mi parcela?» o usa /estado, /estado 2, /riego 2, /alertas, /parcelas. "
          "Si algo va mal te aviso yo.")
 REVISION_S = 60  # cada cuánto se buscan alertas nuevas

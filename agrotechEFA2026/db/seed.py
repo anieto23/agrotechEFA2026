@@ -3,7 +3,7 @@
 Uso (desde la raíz del repo):
     python -m agrotechEFA2026.db.seed
 
-Crea las tablas, 2 usuarios, 3 parcelas (las mismas que el simulador) y 12 sensores, y
+Crea las tablas, 2 usuarios, 3 parcelas (las mismas que el simulador) y 15 sensores, y
 guarda las claves de los aparatos en `claves_demo.json` (ignorado por git) para lanzar:
     python scripts/gen_sample_data.py --url http://localhost:8000 --claves claves_demo.json
 
@@ -36,8 +36,8 @@ CULTIVOS_DEMO = ["tomate", "aguacate", "mango", "chirimoya"]
 def sembrar(s: Session, passwords: dict[str, str]) -> dict[str, str]:
     """Inserta los datos de ejemplo y devuelve {sensor_id: api_key} en el formato del simulador.
 
-    Debe usarse con la base de datos vacía: así los sensores salen con los ids 1-12,
-    en el mismo orden que el simulador (4 por parcela, en el orden de TIPOS_MEDIDA).
+    Debe usarse con la base de datos vacía: los sensores existentes conservan los ids 1-12
+    y los nuevos sensores de pH usan los ids 13-15.
     """
     agricultor = User(username="agricultor", role="farmer", password_hash=hash_password(passwords["farmer"]))
     tecnico = User(username="tecnico", role="technician", password_hash=hash_password(passwords["technician"]))
@@ -48,6 +48,7 @@ def sembrar(s: Session, passwords: dict[str, str]) -> dict[str, str]:
     s.flush()  # para tener los ids antes de usarlos como claves ajenas
 
     claves: dict[str, str] = {}
+    sectores_y_claves = []
     for nombre, tipo, area, forma, municipio, provincia, cultivo, umbral_suelo in PARCELAS_DEMO:
         parcela = Parcel(
             owner_id=agricultor.id,
@@ -63,20 +64,30 @@ def sembrar(s: Session, passwords: dict[str, str]) -> dict[str, str]:
         s.flush()
         s.add(ParcelViewer(parcel_id=parcela.id, user_id=tecnico.id))
 
-        # Un sector que ocupa toda la parcela, con los 4 sensores que manda el simulador
+        # Un sector que ocupa toda la parcela, con los 4 sensores originales
         clave = generar_api_key()
         sector = Sector(
             parcel_id=parcela.id, name="Sector 1", crop_id=cultivos[cultivo].id, api_key_hash=hash_api_key(clave)
         )
         s.add(sector)
         s.flush()
+        sectores_y_claves.append((sector, clave))
 
         for tipo_medida, (unidad, _, _) in TIPOS_MEDIDA.items():
+            if tipo_medida == "ph":
+                continue
             bajo = umbral_suelo if tipo_medida == "soil_moisture" else None
             sensor = Sensor(sector_id=sector.id, type=tipo_medida, unit=unidad, threshold_low=bajo)
             s.add(sensor)
             s.flush()
             claves[str(sensor.id)] = clave
+
+    # Se añaden al final para conservar los ids 1-12 que usan los aparatos existentes.
+    for sector, clave in sectores_y_claves:
+        sensor = Sensor(sector_id=sector.id, type="ph", unit=TIPOS_MEDIDA["ph"][0])
+        s.add(sensor)
+        s.flush()
+        claves[str(sensor.id)] = clave
 
     s.commit()
     return claves
