@@ -843,6 +843,7 @@ class DashboardState(rx.State):
     parcela_id_seleccionada: str = ""
     sector_id_seleccionado: str = ""
     sector_abierto: bool = False
+    creando_parcela: bool = False
     parcela_id_pendiente_eliminar: str = ""
     sector_id_pendiente_eliminar: str = ""
     sector_id_redimensionar: str = ""
@@ -857,7 +858,6 @@ class DashboardState(rx.State):
     nuevo_nombre: str = ""
     nueva_area: str = ""
     vertices_nueva_parcela: list[dict[str, str]] = []
-    contorno_cerrado: bool = False
     error_formulario: str = ""
     mensaje_formulario: str = ""
 
@@ -978,9 +978,6 @@ class DashboardState(rx.State):
 
     @rx.event
     def agregar_vertice(self, x: int, y: int):
-        if self.contorno_cerrado:
-            self.error_formulario = "Vuelve a editar el contorno antes de añadir vértices."
-            return
         if x not in PUNTOS_CUADRICULA or y not in PUNTOS_CUADRICULA:
             self.error_formulario = "El vértice seleccionado no está en la cuadrícula."
             return
@@ -999,9 +996,6 @@ class DashboardState(rx.State):
 
     @rx.event
     def deshacer_vertice(self):
-        if self.contorno_cerrado:
-            self.error_formulario = "Vuelve a editar el contorno antes de deshacer."
-            return
         if self.vertices_nueva_parcela:
             self.vertices_nueva_parcela = self.vertices_nueva_parcela[:-1]
             self.error_formulario = ""
@@ -1010,30 +1004,6 @@ class DashboardState(rx.State):
     @rx.event
     def limpiar_contorno(self):
         self.vertices_nueva_parcela = []
-        self.contorno_cerrado = False
-        self.error_formulario = ""
-        self.mensaje_formulario = ""
-
-    @rx.event
-    def cerrar_contorno(self):
-        try:
-            construir_contorno(
-                [
-                    {"x": int(punto["x"]), "y": int(punto["y"])}
-                    for punto in self.vertices_nueva_parcela
-                ]
-            )
-        except ValueError as error:
-            self.error_formulario = str(error)
-            self.mensaje_formulario = ""
-            return
-        self.contorno_cerrado = True
-        self.error_formulario = ""
-        self.mensaje_formulario = "Contorno cerrado. Ya puedes añadir la parcela."
-
-    @rx.event
-    def reabrir_contorno(self):
-        self.contorno_cerrado = False
         self.error_formulario = ""
         self.mensaje_formulario = ""
 
@@ -1401,8 +1371,21 @@ class DashboardState(rx.State):
         self.mensaje_dibujo_sector = ""
         self.parcela_id_seleccionada = ""
         self.sector_id_seleccionado = ""
+        self.creando_parcela = False
         self.sector_id_pendiente_eliminar = ""
         self.sector_abierto = False
+
+    @rx.event
+    def abrir_creacion_parcela(self):
+        self.creando_parcela = True
+        self.error_formulario = ""
+        self.mensaje_formulario = ""
+
+    @rx.event
+    def volver_a_lista_parcelas(self):
+        self.creando_parcela = False
+        self.error_formulario = ""
+        self.mensaje_formulario = ""
 
     @rx.event
     def abrir_sector(self, sector_id: str):
@@ -1445,11 +1428,6 @@ class DashboardState(rx.State):
             self.error_formulario = "La superficie debe ser mayor que 0 m²."
             self.mensaje_formulario = ""
             return
-        if not self.contorno_cerrado:
-            self.error_formulario = "Cierra un contorno válido antes de añadir la parcela."
-            self.mensaje_formulario = ""
-            return
-
         vertices = [
             {"x": int(punto["x"]), "y": int(punto["y"])}
             for punto in self.vertices_nueva_parcela
@@ -1489,7 +1467,6 @@ class DashboardState(rx.State):
         self.error_formulario = ""
         self.mensaje_formulario = f"Parcela «{nombre}» añadida a esta maqueta."
         self.vertices_nueva_parcela = []
-        self.contorno_cerrado = False
 
     @rx.event
     def dividir_sector(self, orientacion: str):
