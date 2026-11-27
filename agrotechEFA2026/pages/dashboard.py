@@ -909,11 +909,6 @@ def formulario_dibujo_sectores() -> rx.Component:
                 ),
                 rx.fragment(),
             ),
-            rx.button(
-                "Cancelar",
-                on_click=DashboardState.cancelar_dibujo_sectores,
-                variant="soft",
-            ),
             width="100%",
             wrap="wrap",
         ),
@@ -998,33 +993,72 @@ def detalle_parcela() -> rx.Component:
                 align="center",
                 wrap="wrap",
             ),
-            rx.cond(
-                DashboardState.modo_dibujo_sectores,
-                formulario_dibujo_sectores(),
-                rx.vstack(
-                    rx.button(
-                        "Añadir sectores",
-                        on_click=DashboardState.iniciar_dibujo_sectores,
-                        color_scheme="green",
-                        variant="soft",
-                    ),
-                    parcela_map(),
-                    rx.text(
-                        "Los sectores se dibujan dentro del contorno de la parcela. "
-                        "Se permiten huecos, pero no solapamientos.",
-                        color=colors.TEXT,
-                        size="2",
-                    ),
-                    spacing="3",
-                    align="start",
-                    width="100%",
+            rx.vstack(
+                rx.button(
+                    "Añadir sectores",
+                    on_click=DashboardState.iniciar_dibujo_sectores,
+                    color_scheme="green",
+                    variant="soft",
                 ),
+                parcela_map(),
+                rx.text(
+                    "Los sectores se dibujan dentro del contorno de la parcela. "
+                    "Se permiten huecos, pero no solapamientos.",
+                    color=colors.TEXT,
+                    size="2",
+                ),
+                spacing="3",
+                align="start",
+                width="100%",
             ),
             spacing="3",
             align="start",
             width="100%",
         ),
         spacing="6",
+        width="100%",
+    )
+
+
+def pantalla_dibujo_sectores() -> rx.Component:
+    return rx.vstack(
+        rx.button(
+            "← Volver a la parcela",
+            on_click=DashboardState.cancelar_dibujo_sectores,
+            variant="soft",
+            align_self="start",
+        ),
+        rx.heading(
+            rx.cond(
+                DashboardState.sector_id_redimensionar != "",
+                "Redimensionar sector",
+                "Distribuir sectores",
+            ),
+            size="7",
+            color=colors.TEXT,
+        ),
+        rx.card(
+            rx.vstack(
+                rx.heading(
+                    DashboardState.parcela_seleccionada["name"],
+                    size="4",
+                    color=colors.TEXT,
+                ),
+                rx.text(
+                    "Marca los vértices en la cuadrícula para definir cada sector. "
+                    "El dibujo se guarda al terminar la distribución.",
+                    color=colors.TEXT,
+                    size="2",
+                ),
+                formulario_dibujo_sectores(),
+                spacing="3",
+                align="start",
+                width="100%",
+            ),
+            width="100%",
+        ),
+        spacing="4",
+        align="start",
         width="100%",
     )
 
@@ -1261,9 +1295,13 @@ def dashboard() -> rx.Component:
                     ),
                 ),
                 rx.cond(
-                    DashboardState.sector_abierto,
-                    detalle_sector(),
-                    detalle_parcela(),
+                    DashboardState.modo_dibujo_sectores,
+                    pantalla_dibujo_sectores(),
+                    rx.cond(
+                        DashboardState.sector_abierto,
+                        detalle_sector(),
+                        detalle_parcela(),
+                    ),
                 ),
             ),
             spacing="6",
