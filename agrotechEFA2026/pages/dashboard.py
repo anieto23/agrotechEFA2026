@@ -981,17 +981,16 @@ def detalle_parcela() -> rx.Component:
             width="100%",
         ),
         rx.vstack(
-            rx.hstack(
+            rx.vstack(
                 rx.heading("Sectores", size="5", color=colors.TEXT),
-                rx.spacer(),
                 rx.text(
                     "Pulsa un sector para abrir sus mediciones.",
                     color=colors.TEXT,
                     size="2",
                 ),
+                spacing="1",
+                align="start",
                 width="100%",
-                align="center",
-                wrap="wrap",
             ),
             rx.vstack(
                 rx.button(
