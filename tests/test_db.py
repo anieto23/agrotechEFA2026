@@ -54,7 +54,7 @@ def test_seed_crea_lo_del_contrato(s, claves):
     assert len(s.exec(select(User)).all()) == 2
     assert len(s.exec(select(Parcel)).all()) == 3
     assert len(s.exec(select(Sector)).all()) == 3
-    assert len(s.exec(select(Sensor)).all()) == 12
+    assert len(s.exec(select(Sensor)).all()) == 15
     assert len(s.exec(select(ParcelViewer)).all()) == 3
     assert {
         (parcela.municipality, parcela.province)
@@ -74,12 +74,14 @@ def test_seed_no_guarda_secretos_en_claro(s, claves):
 
 
 def test_ids_de_sensores_coinciden_con_el_simulador(s, claves):
-    assert sorted(claves, key=int) == [str(i) for i in range(1, 13)]
+    assert sorted(claves, key=int) == [str(i) for i in range(1, 16)]
     for p in simulador.PARCELAS:
         for tipo in TIPOS_MEDIDA:
             sensor = s.get(Sensor, simulador.sensor_id(p, tipo))
             assert sensor.type == tipo
             assert sensor.sector.parcel.name == p.nombre
+    assert simulador.sensor_id(simulador.PARCELAS[0], "light") == 4
+    assert [simulador.sensor_id(p, "ph") for p in simulador.PARCELAS] == [13, 14, 15]
 
 
 def test_tipos_de_medida_iguales_que_el_simulador():

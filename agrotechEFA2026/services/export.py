@@ -9,7 +9,7 @@ from fpdf import FPDF
 from ..db import consultas
 
 NOMBRES = {"temperature": "Temperatura", "air_humidity": "Humedad del aire",
-           "soil_moisture": "Humedad del suelo", "light": "Luz"}
+           "soil_moisture": "Humedad del suelo", "light": "Luz", "ph": "pH del suelo"}
 LIMITE = 5000  # máximo de la API (ver docs/contrato.md)
 
 

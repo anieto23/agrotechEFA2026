@@ -18,6 +18,7 @@ TIPOS_MEDIDA = {
     "air_humidity": ("%", 0.0, 100.0),
     "soil_moisture": ("%", 0.0, 100.0),
     "light": ("lx", 0.0, 120000.0),
+    "ph": ("pH", 0.0, 14.0),
 }
 
 ROLES = ("farmer", "technician")

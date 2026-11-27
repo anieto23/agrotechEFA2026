@@ -2,6 +2,9 @@
 
 Un **aparato** (ESP32 con 4 sondas, uno por sector) envía cada 30 s sus lecturas a `POST /api/sensors/{id}/data` con su `X-API-Key`, igual que el simulador. Sin hardware se usa `scripts/esp32_virtual.py`.
 
+El contrato y el simulador también admiten lecturas de pH. El firmware físico todavía no las
+lee: hace falta elegir la sonda y su circuito y definir su calibración antes de conectarla.
+
 ## Material (≈ 25–35 €)
 | Pieza | Para qué |
 |---|---|

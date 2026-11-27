@@ -9,7 +9,7 @@ CLAVES = {"sensor_id", "timestamp", "type", "value", "unit"}
 
 def test_formato_y_rangos_en_14_dias():
     lecturas = list(g.historico(14, 15, 42, AHORA))
-    assert len(lecturas) > 14 * 96 * 12 * 0.99
+    assert len(lecturas) > 14 * 96 * 15 * 0.99
     for l in lecturas:
         assert set(l) == CLAVES
         unidad, minimo, maximo = g.TIPOS[l["type"]]
@@ -19,6 +19,16 @@ def test_formato_y_rangos_en_14_dias():
 
 def test_misma_semilla_mismos_datos():
     assert list(g.historico(2, 60, 7, AHORA)) == list(g.historico(2, 60, 7, AHORA))
+
+
+def test_el_ph_simulado_respeta_la_escala_y_se_envia_con_su_tipo():
+    parcela = g.PARCELAS[0]
+    lecturas = g.a_payloads(parcela, AHORA, g.Simulador(parcela, random.Random(1)).lecturas(AHORA))
+    ph = next(lectura for lectura in lecturas if lectura["type"] == "ph")
+
+    assert 0 <= ph["value"] <= 14
+    assert ph["unit"] == "pH"
+    assert ph["sensor_id"] == 13
 
 
 def test_temperatura_pico_por_la_tarde_y_luz_nula_de_noche():

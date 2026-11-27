@@ -21,6 +21,10 @@ Lo que llega fuera del rango válido se rechaza con `422`.
 | `air_humidity` | `%` | 0 a 100 |
 | `soil_moisture` | `%` | 0 a 100 |
 | `light` | `lx` | 0 a 120000 |
+| `ph` | `pH` | 0 a 14 (escala de medición; no es un óptimo de cultivo) |
+
+El pH no tiene rangos óptimos por cultivo hasta que haya una fuente agronómica fiable.
+Sin un umbral configurado, la lectura queda en estado `no_range` y no genera una alerta.
 
 ## Tablas
 `PK` = clave primaria, `FK` = referencia a otra tabla. Todas tienen `id` (int, PK).
@@ -138,7 +142,7 @@ except (ValueError, PermissionError) as error:
 ## Datos de ejemplo (`db/seed.py`)
 - 2 usuarios: un agricultor y un técnico (contraseñas de prueba en `.env.example`, guardadas con hash).
 - 3 parcelas, como en el simulador: «Invernadero tomates» (`indoor`), «Aguacates» y «Mangos» (`outdoor`).
-- 1 sector por parcela (la ocupa entera) con 4 sensores (uno por magnitud). Los ids salen como los que ya usa el simulador: parcela 1 → sensores 1-4, parcela 2 → 5-8, parcela 3 → 9-12.
+- 1 sector por parcela (la ocupa entera) con 5 sensores. Se conservan los ids existentes: sensores de temperatura, aire, suelo y luz usan 1-12 como antes; pH usa 13, 14 y 15 para las parcelas 1, 2 y 3.
 - Cultivos: tomate, aguacate, mango y chirimoya. **Los rangos óptimos se rellenan cuando tengamos fuentes fiables** (profesorado de agraria, FAO, La Palma). Hasta entonces se marcan con `source = "PENDIENTE"` y la interfaz lo indica.
 
 ## Pendiente de decidir en el grupo

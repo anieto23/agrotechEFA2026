@@ -424,9 +424,9 @@ def test_sector_dibujado_rechaza_solapamiento_de_igual_forma():
 
 def test_calcula_media_de_sectores_con_lectura_y_omite_los_sin_datos():
     sectores = [
-        {"temperature": "20", "soil_moisture": "40"},
-        {"temperature": "24", "soil_moisture": ""},
-        {"temperature": "", "soil_moisture": "60"},
+        {"temperature": "20", "soil_moisture": "40", "ph": "6.4"},
+        {"temperature": "24", "soil_moisture": "", "ph": "6.6"},
+        {"temperature": "", "soil_moisture": "60", "ph": ""},
     ]
 
     medias = {media["type"]: media for media in calcular_medias(sectores)}
@@ -435,6 +435,8 @@ def test_calcula_media_de_sectores_con_lectura_y_omite_los_sin_datos():
     assert medias["temperature"]["sector_count"] == "2"
     assert medias["soil_moisture"]["value"] == "50.0"
     assert medias["soil_moisture"]["sector_count"] == "2"
+    assert medias["ph"]["value"] == "6.5"
+    assert medias["ph"]["sector_count"] == "2"
     assert medias["light"]["value"] == ""
 
 
@@ -453,6 +455,8 @@ def test_dividir_sector_conserva_el_area_y_los_limites(orientacion, expected):
         "height": "100",
         "temperature": "23",
         "has_temperature": "yes",
+        "ph": "6.7",
+        "has_ph": "yes",
     }
 
     existente, nuevo = dividir_sector(sector, orientacion)
@@ -474,8 +478,12 @@ def test_dividir_sector_conserva_el_area_y_los_limites(orientacion, expected):
     assert limites == expected
     assert existente["temperature"] == "23"
     assert nuevo["temperature"] == ""
+    assert existente["ph"] == "6.7"
+    assert nuevo["ph"] == ""
     assert existente["has_temperature"] == "yes"
     assert nuevo["has_temperature"] == "no"
+    assert existente["has_ph"] == "yes"
+    assert nuevo["has_ph"] == "no"
 
 
 def test_division_rechaza_orientacion_desconocida():

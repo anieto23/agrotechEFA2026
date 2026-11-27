@@ -25,7 +25,7 @@ Tablas, API y funciones descritas en [`docs/contrato.md`](docs/contrato.md); el 
 `agrotechEFA2026/db/`. Por defecto usa SQLite (`agrotech.db`); para MySQL/MariaDB, define
 `AGROTECH_DB_URL` (ver `.env.example`).
 
-Datos de ejemplo (2 usuarios, las 3 parcelas del simulador y 12 sensores):
+Datos de ejemplo (2 usuarios, las 3 parcelas del simulador y 15 sensores):
 
 ```bash
 python -m agrotechEFA2026.db.seed
@@ -88,7 +88,9 @@ Se pueden deshacer y borrar puntos,
 y cerrar el contorno; no se admiten lados cruzados. También permite eliminar parcelas
 con confirmación, dibujar sectores poligonales sin solapes, asignar cultivos y añadir
 sensores. Al eliminar una parcela también se eliminan sus sectores de muestra. Las medias
-ignoran sectores que todavía no tienen lectura para esa magnitud.
+ignoran sectores que todavía no tienen lectura para esa magnitud. La maqueta incluye la
+medición de pH del suelo; sus lecturas son simuladas y no se presentan como valores óptimos
+para ningún cultivo.
 
 Esta parte aún usa datos de ejemplo en memoria: los cambios no se guardan al cerrar la
 sesión. Al abrir una parcela se consulta el tiempo actual para su municipio mediante

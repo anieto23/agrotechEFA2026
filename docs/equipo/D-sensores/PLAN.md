@@ -11,12 +11,14 @@ POST /api/sensors/{sensor_id}/data
 Cabecera: X-API-Key: <clave del sensor>
 {"sensor_id": 3, "timestamp": "2026-11-02T10:15:00+01:00", "type": "soil_moisture", "value": 41.5, "unit": "%"}
 ```
-Tipos: `temperature` (ºC), `air_humidity` (%), `soil_moisture` (%), `light` (lx).
+Tipos: `temperature` (ºC), `air_humidity` (%), `soil_moisture` (%), `light` (lx), `ph` (pH).
+El simulador genera pH de ejemplo dentro de la escala 0–14, sin afirmar que sea óptimo para
+un cultivo. El firmware físico aún necesita una sonda y calibración para medirlo.
 
 ---
 ## Tarea D1 – Simulador (semana 1–2) · 100 % Claude
 - **Archivo:** `scripts/gen_sample_data.py` (+ `scripts/sim_config.json`).
-- **Qué hace:** manda cada N segundos lecturas de 4 sensores por parcela. Curvas realistas: temperatura sinusoidal 8–34 ºC con pico a las 15:00 y ruido; luminosidad 0 de noche y hasta 80 000 lx a mediodía con nubes aleatorias; humedad del suelo que baja despacio y **sube de golpe al "regar"**; humedad ambiental inversa a la temperatura.
+- **Qué hace:** manda cada N segundos lecturas simuladas de 5 tipos por parcela. Curvas realistas: temperatura sinusoidal 8–34 ºC con pico a las 15:00 y ruido; luminosidad 0 de noche y hasta 80 000 lx a mediodía con nubes aleatorias; humedad del suelo que baja despacio y **sube de golpe al "regar"**; humedad ambiental inversa a la temperatura. El pH se simula por separado y no implica un óptimo agronómico.
 - **Opciones:** `--url`, `--parcelas 3`, `--intervalo 5`, `--rapido` (simula un día en 2 min para la demo), `--historico 14` (rellena 14 días de historia de golpe para que los gráficos tengan datos), `--evento sequia` (fuerza una alerta en directo).
 - **Listo cuando:** `python scripts/gen_sample_data.py --historico 14` llena la BBDD y `--rapido` mueve las tarjetas del panel. Test: los valores quedan siempre en rango.
 - **Tú haces:** ejecutarlo, ver que los números parecen de verdad y decirle "más/menos ruido".
