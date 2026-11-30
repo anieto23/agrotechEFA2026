@@ -863,24 +863,15 @@ def formulario_dibujo_sectores() -> rx.Component:
             rx.fragment(),
         ),
         rx.hstack(
-            rx.cond(
-                DashboardState.contorno_sector_cerrado,
-                rx.button(
-                    rx.cond(
-                        DashboardState.sector_id_redimensionar != "",
-                        "Aplicar nuevo contorno",
-                        "Añadir sector",
-                    ),
-                    on_click=DashboardState.crear_sector_dibujado,
-                    color_scheme="green",
+            rx.button(
+                rx.cond(
+                    DashboardState.sector_id_redimensionar != "",
+                    "Aplicar nuevo contorno",
+                    "Añadir sector",
                 ),
-                rx.button(
-                    "Cerrar sector",
-                    on_click=DashboardState.cerrar_contorno_sector,
-                    color_scheme="green",
-                    variant="soft",
-                    disabled=DashboardState.vertices_sector_en_edicion.length() < 3,
-                ),
+                on_click=DashboardState.crear_sector_dibujado,
+                color_scheme="green",
+                disabled=DashboardState.vertices_sector_en_edicion.length() < 3,
             ),
             rx.button(
                 "Deshacer último",
