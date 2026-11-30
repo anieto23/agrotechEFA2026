@@ -959,7 +959,6 @@ class DashboardState(rx.State):
     sector_id_redimensionar: str = ""
     modo_dibujo_sectores: bool = False
     zoom_porcentaje: int = ZOOM_MINIMO
-    contorno_sector_cerrado: bool = False
     vertices_sector_en_edicion: list[dict[str, str]] = []
     sectores_dibujados_temporales: list[dict[str, str]] = []
     error_dibujo_sector: str = ""
@@ -1139,7 +1138,6 @@ class DashboardState(rx.State):
             return
         self.modo_dibujo_sectores = True
         self.vertices_sector_en_edicion = []
-        self.contorno_sector_cerrado = False
         self.sectores_dibujados_temporales = []
         self.error_dibujo_sector = ""
         self.mensaje_dibujo_sector = ""
@@ -1157,7 +1155,6 @@ class DashboardState(rx.State):
         self.sector_abierto = False
         self.modo_dibujo_sectores = True
         self.vertices_sector_en_edicion = []
-        self.contorno_sector_cerrado = False
         self.sectores_dibujados_temporales = []
         self.error_dibujo_sector = ""
         self.zoom_porcentaje = ZOOM_MINIMO
@@ -1205,7 +1202,6 @@ class DashboardState(rx.State):
             *self.vertices_sector_en_edicion,
             {"x": str(x), "y": str(y)},
         ]
-        self.contorno_sector_cerrado = False
         self.error_dibujo_sector = ""
         self.mensaje_dibujo_sector = ""
 
@@ -1213,44 +1209,17 @@ class DashboardState(rx.State):
     def deshacer_vertice_sector(self):
         if self.vertices_sector_en_edicion:
             self.vertices_sector_en_edicion = self.vertices_sector_en_edicion[:-1]
-            self.contorno_sector_cerrado = False
             self.error_dibujo_sector = ""
             self.mensaje_dibujo_sector = ""
 
     @rx.event
     def limpiar_contorno_sector(self):
         self.vertices_sector_en_edicion = []
-        self.contorno_sector_cerrado = False
         self.error_dibujo_sector = ""
         self.mensaje_dibujo_sector = ""
 
     @rx.event
-    def cerrar_contorno_sector(self):
-        try:
-            validar_sector_dibujado(
-                self.parcela_seleccionada,
-                [
-                    {"x": int(punto["x"]), "y": int(punto["y"])}
-                    for punto in self.vertices_sector_en_edicion
-                ],
-                [
-                    *self.sectores_visibles_en_dibujo,
-                    *self.sectores_dibujados_temporales,
-                ],
-            )
-        except ValueError as error:
-            self.error_dibujo_sector = str(error)
-            self.mensaje_dibujo_sector = ""
-            return
-        self.contorno_sector_cerrado = True
-        self.error_dibujo_sector = ""
-        self.mensaje_dibujo_sector = "Sector válido. Puedes añadirlo al plano."
-
-    @rx.event
     def crear_sector_dibujado(self):
-        if not self.contorno_sector_cerrado:
-            self.error_dibujo_sector = "Cierra un sector válido antes de añadirlo."
-            return
         vertices = [
             {"x": int(punto["x"]), "y": int(punto["y"])}
             for punto in self.vertices_sector_en_edicion
@@ -1286,7 +1255,6 @@ class DashboardState(rx.State):
             self.sector_id_redimensionar = ""
             self.modo_dibujo_sectores = False
             self.vertices_sector_en_edicion = []
-            self.contorno_sector_cerrado = False
             self.error_dibujo_sector = ""
             self.mensaje_dibujo_sector = (
                 "Sector redimensionado en esta maqueta; se conservan sus datos."
@@ -1329,7 +1297,6 @@ class DashboardState(rx.State):
             nuevo,
         ]
         self.vertices_sector_en_edicion = []
-        self.contorno_sector_cerrado = False
         self.error_dibujo_sector = ""
         self.mensaje_dibujo_sector = f"{nuevo['name']} añadido al plano."
 
@@ -1370,7 +1337,6 @@ class DashboardState(rx.State):
         self.sector_abierto = False
         self.modo_dibujo_sectores = False
         self.vertices_sector_en_edicion = []
-        self.contorno_sector_cerrado = False
         self.sectores_dibujados_temporales = []
         self.sector_id_redimensionar = ""
         self.error_dibujo_sector = ""
@@ -1380,7 +1346,6 @@ class DashboardState(rx.State):
     def cancelar_dibujo_sectores(self):
         self.modo_dibujo_sectores = False
         self.vertices_sector_en_edicion = []
-        self.contorno_sector_cerrado = False
         self.sectores_dibujados_temporales = []
         self.sector_id_redimensionar = ""
         self.error_dibujo_sector = ""
@@ -1471,7 +1436,6 @@ class DashboardState(rx.State):
             self.mensaje_formulario = "La parcela seleccionada ya no existe."
             return
         self.modo_dibujo_sectores = False
-        self.contorno_sector_cerrado = False
         self.vertices_sector_en_edicion = []
         self.sectores_dibujados_temporales = []
         self.sector_id_redimensionar = ""
@@ -1526,7 +1490,6 @@ class DashboardState(rx.State):
     @rx.event
     def volver_al_panel(self):
         self.modo_dibujo_sectores = False
-        self.contorno_sector_cerrado = False
         self.vertices_sector_en_edicion = []
         self.sectores_dibujados_temporales = []
         self.sector_id_redimensionar = ""
@@ -1673,7 +1636,6 @@ class DashboardState(rx.State):
         self.sector_abierto = False
         self.modo_dibujo_sectores = True
         self.vertices_sector_en_edicion = []
-        self.contorno_sector_cerrado = False
         self.sectores_dibujados_temporales = []
         self.error_dibujo_sector = ""
         self.mensaje_dibujo_sector = "Dibuja y añade al menos un sector para terminar."
