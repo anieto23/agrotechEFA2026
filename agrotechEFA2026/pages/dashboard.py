@@ -331,11 +331,15 @@ def formulario_parcela() -> rx.Component:
     return rx.card(
         rx.vstack(
             rx.heading("Crea tu parcela paso a paso", size="4", color=colors.TEXT),
-            rx.text(
-                "Te guiaremos en cuatro pasos; puedes volver atrás sin perder datos. "
-                "En esta maqueta, los cambios solo duran esta sesión de demostración.",
-                color=colors.TEXT,
-                size="2",
+            rx.cond(
+                DashboardState.paso_creacion_parcela == 1,
+                rx.text(
+                    "Te guiaremos en cuatro pasos; puedes volver atrás sin perder datos. "
+                    "En esta maqueta, los cambios solo duran esta sesión de demostración.",
+                    color=colors.TEXT,
+                    size="2",
+                ),
+                rx.fragment(),
             ),
             rx.text(
                 "Paso ",
