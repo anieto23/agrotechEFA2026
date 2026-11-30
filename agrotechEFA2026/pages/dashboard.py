@@ -1592,78 +1592,6 @@ def detalle_sector() -> rx.Component:
     )
 
 
-def ilustracion_panel() -> rx.Component:
-    return rx.box(
-        rx.box(
-            position="absolute",
-            width="180px",
-            height="180px",
-            right="-48px",
-            bottom="-86px",
-            border_radius="50%",
-            border="1px solid rgba(234, 243, 230, 0.18)",
-            box_shadow="0 0 0 22px rgba(234, 243, 230, 0.04), 0 0 0 44px rgba(234, 243, 230, 0.03)",
-        ),
-        rx.icon(
-            tag="sun",
-            size=30,
-            color=colors.ACCENT_GOLD,
-            position="absolute",
-            top="18px",
-            right="24px",
-        ),
-        rx.grid(
-            *[
-                rx.box(
-                    rx.icon(tag="sprout", size=25, color=colors.PARCEL_STATUS),
-                    display="flex",
-                    align_items="center",
-                    justify_content="center",
-                    min_height="50px",
-                    border_radius="12px",
-                    background="rgba(10, 23, 16, 0.34)",
-                    border="1px solid rgba(234, 243, 230, 0.08)",
-                )
-                for _ in range(6)
-            ],
-            columns="3",
-            spacing="2",
-            position="absolute",
-            left="16px",
-            bottom="40px",
-            width="62%",
-            z_index="1",
-        ),
-        rx.hstack(
-            rx.icon(tag="activity", size=15, color=colors.ACCENT_WATER),
-            rx.text(
-                "PARCELAS · SECTORES · SENSORES",
-                color=colors.TEXT,
-                size="1",
-                weight="bold",
-                letter_spacing="0.08em",
-            ),
-            position="absolute",
-            left="16px",
-            bottom="14px",
-            align="center",
-            spacing="2",
-            z_index="2",
-        ),
-        width="100%",
-        min_height="190px",
-        position="relative",
-        overflow="hidden",
-        border_radius="20px",
-        background=(
-            "linear-gradient(145deg, rgba(55, 102, 52, 0.82), rgba(15, 41, 25, 0.96)), "
-            "repeating-linear-gradient(145deg, #315B36 0px, #315B36 12px, #244A2D 12px, #244A2D 24px)"
-        ),
-        border="1px solid rgba(192, 230, 159, 0.22)",
-        box_shadow="inset 0 1px 0 rgba(255,255,255,0.12)",
-    )
-
-
 def bienvenida_panel() -> rx.Component:
     return rx.card(
         rx.grid(
@@ -1701,9 +1629,42 @@ def bienvenida_panel() -> rx.Component:
                 align="start",
                 width="100%",
             ),
-            ilustracion_panel(),
+            rx.grid(
+                rx.vstack(
+                    rx.icon(
+                        tag="map-pinned",
+                        size=24,
+                        color=colors.ACCENT_GOLD,
+                    ),
+                    rx.text("Parcelas", color=colors.TEXT, size="2", weight="bold"),
+                    align="center",
+                    spacing="2",
+                ),
+                rx.vstack(
+                    rx.icon(
+                        tag="layout-dashboard",
+                        size=24,
+                        color=colors.PARCEL_STATUS,
+                    ),
+                    rx.text("Sectores", color=colors.TEXT, size="2", weight="bold"),
+                    align="center",
+                    spacing="2",
+                ),
+                rx.vstack(
+                    rx.icon(tag="radio", size=24, color=colors.ACCENT_WATER),
+                    rx.text("Sensores", color=colors.TEXT, size="2", weight="bold"),
+                    align="center",
+                    spacing="2",
+                ),
+                columns="3",
+                spacing="4",
+                align="center",
+                width="100%",
+                max_width="360px",
+                justify="end",
+            ),
             columns={"initial": "1", "md": "2"},
-            spacing="5",
+            spacing={"initial": "5", "md": "8"},
             align="center",
             width="100%",
         ),
