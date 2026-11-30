@@ -5,6 +5,7 @@ from ..components.parcel_map import contorno_parcela_svg, parcela_map
 from ..components.sensor_card import sensor_card
 from ..state.dashboard_state import (
     CULTIVOS,
+    ICONOS_CULTIVO_POR_PARCELA,
     OPCION_DIVIDIR_SECTORES,
     OPCION_SECTOR_UNICO,
     PUNTOS_CUADRICULA,
@@ -66,7 +67,7 @@ def cabecera() -> rx.Component:
     )
 
 
-def ilustracion_cultivo() -> rx.Component:
+def ilustracion_cultivo(parcela: dict[str, rx.Var]) -> rx.Component:
     return rx.box(
         rx.icon(
             tag="sun",
@@ -79,7 +80,19 @@ def ilustracion_cultivo() -> rx.Component:
         rx.grid(
             *[
                 rx.box(
-                    rx.icon(tag="sprout", size=21, color=colors.PARCEL_STATUS),
+                    rx.cond(
+                        parcela[f"crop_icon_{indice}"] == "",
+                        rx.icon(
+                            tag="sprout",
+                            size=21,
+                            color=colors.PARCEL_STATUS,
+                        ),
+                        rx.text(
+                            parcela[f"crop_icon_{indice}"],
+                            font_size="22px",
+                            line_height="1",
+                        ),
+                    ),
                     display="flex",
                     align_items="center",
                     justify_content="center",
@@ -87,7 +100,7 @@ def ilustracion_cultivo() -> rx.Component:
                     border_radius="10px",
                     background="rgba(11, 27, 16, 0.36)",
                 )
-                for _ in range(6)
+                for indice in range(ICONOS_CULTIVO_POR_PARCELA)
             ],
             columns="3",
             spacing="2",
@@ -164,7 +177,7 @@ def ilustracion_opcion_sector(dividida: bool) -> rx.Component:
 def tarjeta_parcela(parcela: dict[str, rx.Var]) -> rx.Component:
     return rx.card(
         rx.vstack(
-            ilustracion_cultivo(),
+            ilustracion_cultivo(parcela),
             rx.hstack(
                 rx.badge(
                     rx.icon(tag="map", size=14),
@@ -1747,7 +1760,10 @@ def dashboard() -> rx.Component:
                         rx.cond(
                             DashboardState.parcelas.length() > 0,
                             rx.grid(
-                                rx.foreach(DashboardState.parcelas, tarjeta_parcela),
+                                rx.foreach(
+                                    DashboardState.parcelas_con_iconos_cultivo,
+                                    tarjeta_parcela,
+                                ),
                                 columns={"initial": "1", "sm": "2", "lg": "3"},
                                 spacing="4",
                                 width="100%",

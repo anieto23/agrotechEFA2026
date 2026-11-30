@@ -6,6 +6,7 @@ from agrotechEFA2026.state.dashboard_state import (
     _crear_parcela_dibujada,
     _crear_parcelas_demo,
     _crear_sectores_demo,
+    _iconos_cultivo_parcela,
     _punto_en_poligono,
     _punto_interior_poligono,
     _ubicar_etiqueta_sector,
@@ -147,6 +148,33 @@ def test_parcelas_de_ejemplo_tienen_todas_un_contorno_dibujado():
         "danger",
         "",
     ]
+
+
+def test_iconos_de_parcela_representan_sus_cultivos_y_rellenan_seis_espacios():
+    sectores = [
+        {"parcel_id": "1", "crop": "Tomate"},
+        {"parcel_id": "1", "crop": "Aguacate"},
+        {"parcel_id": "1", "crop": "Tomate"},
+        {"parcel_id": "2", "crop": "Mango"},
+    ]
+
+    assert _iconos_cultivo_parcela("1", sectores) == [
+        "🍅",
+        "🥑",
+        "🍅",
+        "🥑",
+        "🍅",
+        "🥑",
+    ]
+
+
+def test_iconos_de_parcela_sin_cultivo_activado_mantienen_el_fallback():
+    sectores = [
+        {"parcel_id": "1", "crop": "Sin cultivo"},
+        {"parcel_id": "2", "crop": "Mango"},
+    ]
+
+    assert _iconos_cultivo_parcela("1", sectores) == [""] * 6
 
 
 def test_nueva_parcela_se_crea_siempre_con_forma_dibujada_y_contorno():

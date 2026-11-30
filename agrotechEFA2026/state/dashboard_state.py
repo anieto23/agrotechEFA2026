@@ -34,6 +34,7 @@ CULTIVOS = {
     "Mango": "🥭",
     "Chirimoya": "🍈",
 }
+ICONOS_CULTIVO_POR_PARCELA = 6
 
 SENSORES = (
     ("temperature", "Temperatura", "°C", "thermometer", colors.SENSOR["temperatura"]),
@@ -854,6 +855,27 @@ def _crear_sectores_demo() -> list[dict[str, str]]:
     ]
 
 
+def _iconos_cultivo_parcela(
+    parcela_id: str,
+    sectores: list[dict[str, str]],
+) -> list[str]:
+    iconos = []
+    for sector in sectores:
+        if sector.get("parcel_id") != parcela_id:
+            continue
+        cultivo = sector.get("crop", "")
+        icono = CULTIVOS.get(cultivo)
+        if cultivo and cultivo != "Sin cultivo" and icono and icono not in iconos:
+            iconos.append(icono)
+
+    if not iconos:
+        return [""] * ICONOS_CULTIVO_POR_PARCELA
+    return [
+        iconos[indice % len(iconos)]
+        for indice in range(ICONOS_CULTIVO_POR_PARCELA)
+    ]
+
+
 def _crear_parcela_dibujada(
     parcela_id: str,
     nombre: str,
@@ -997,6 +1019,21 @@ class DashboardState(rx.State):
             sector
             for sector in self.sectores
             if sector["parcel_id"] == self.parcela_id_seleccionada
+        ]
+
+    @rx.var
+    def parcelas_con_iconos_cultivo(self) -> list[dict[str, str]]:
+        return [
+            {
+                **parcela,
+                **{
+                    f"crop_icon_{indice}": icono
+                    for indice, icono in enumerate(
+                        _iconos_cultivo_parcela(parcela["id"], self.sectores)
+                    )
+                },
+            }
+            for parcela in self.parcelas
         ]
 
     @rx.var
