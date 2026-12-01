@@ -69,10 +69,24 @@ def cabecera() -> rx.Component:
 
 def ilustracion_cultivo(parcela: dict[str, rx.Var]) -> rx.Component:
     return rx.box(
-        rx.icon(
-            tag="sun",
-            size=26,
-            color=colors.ACCENT_GOLD,
+        rx.box(
+            rx.tooltip(
+                rx.cond(
+                    parcela["weather_icon"] != "",
+                    rx.text(
+                        parcela["weather_icon"],
+                        font_size="24px",
+                        line_height="1",
+                    ),
+                    rx.icon(
+                        tag="cloud-alert",
+                        size=24,
+                        color=colors.MUTED_TEXT,
+                    ),
+                ),
+                content=parcela["weather_condition"],
+                aria_label=parcela["weather_condition"],
+            ),
             position="absolute",
             right="16px",
             top="14px",

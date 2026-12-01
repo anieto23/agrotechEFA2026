@@ -876,6 +876,19 @@ def _iconos_cultivo_parcela(
     ]
 
 
+def _agrupar_parcelas_por_ubicacion(
+    parcelas: list[dict[str, str]],
+) -> dict[tuple[str, str], list[str]]:
+    parcelas_por_ubicacion: dict[tuple[str, str], list[str]] = {}
+    for parcela in parcelas:
+        ubicacion = (
+            parcela.get("municipality", "").strip(),
+            parcela.get("province", "").strip(),
+        )
+        parcelas_por_ubicacion.setdefault(ubicacion, []).append(parcela["id"])
+    return parcelas_por_ubicacion
+
+
 def _crear_parcela_dibujada(
     parcela_id: str,
     nombre: str,
@@ -998,6 +1011,7 @@ class DashboardState(rx.State):
     meteorologia_actual: dict[str, str] = _meteorologia_vacia()
     meteorologia_cargando: bool = False
     error_meteorologia: str = ""
+    clima_por_parcela: dict[str, dict[str, str]] = {}
 
     tipo_sensor_nuevo: str = "Temperatura"
     mensaje_sensor: str = ""
@@ -1032,6 +1046,12 @@ class DashboardState(rx.State):
                         _iconos_cultivo_parcela(parcela["id"], self.sectores)
                     )
                 },
+                "weather_icon": self.clima_por_parcela.get(
+                    parcela["id"], {}
+                ).get("icono", ""),
+                "weather_condition": self.clima_por_parcela.get(
+                    parcela["id"], {}
+                ).get("condicion", "Consultando el clima"),
             }
             for parcela in self.parcelas
         ]
@@ -1467,6 +1487,49 @@ class DashboardState(rx.State):
         self.sector_id_pendiente_eliminar = ""
         self.mensaje_sensor = "Sector eliminado de esta maqueta."
 
+    @rx.event(background=True)
+    async def cargar_clima_fichas(self):
+        async with self:
+            parcelas_por_ubicacion = _agrupar_parcelas_por_ubicacion(self.parcelas)
+            self.clima_por_parcela = {
+                parcela_id: {
+                    "icono": "",
+                    "condicion": "Consultando el clima",
+                }
+                for parcela_ids in parcelas_por_ubicacion.values()
+                for parcela_id in parcela_ids
+            }
+
+        async def consultar_ubicacion(ubicacion: tuple[str, str]):
+            municipio, provincia = ubicacion
+            try:
+                clima = await asyncio.to_thread(
+                    obtener_meteorologia_actual,
+                    municipio,
+                    provincia,
+                )
+            except ErrorMeteorologia as error:
+                return ubicacion, {
+                    "icono": "",
+                    "condicion": f"No se pudo consultar el clima: {error}",
+                }
+            return ubicacion, clima
+
+        climas_por_ubicacion = dict(
+            await asyncio.gather(
+                *(
+                    consultar_ubicacion(ubicacion)
+                    for ubicacion in parcelas_por_ubicacion
+                )
+            )
+        )
+        async with self:
+            self.clima_por_parcela = {
+                parcela_id: climas_por_ubicacion[ubicacion]
+                for ubicacion, parcela_ids in parcelas_por_ubicacion.items()
+                for parcela_id in parcela_ids
+            }
+
     @rx.event
     def abrir_parcela(self, parcela_id: str):
         if not any(parcela["id"] == parcela_id for parcela in self.parcelas):
@@ -1517,12 +1580,26 @@ class DashboardState(rx.State):
                 if self.parcela_id_seleccionada == parcela_id:
                     self.error_meteorologia = str(error)
                     self.meteorologia_cargando = False
+                    self.clima_por_parcela = {
+                        **self.clima_por_parcela,
+                        parcela_id: {
+                            "icono": "",
+                            "condicion": f"No se pudo consultar el clima: {error}",
+                        },
+                    }
             return
 
         async with self:
             if self.parcela_id_seleccionada == parcela_id:
                 self.meteorologia_actual = meteorologia
                 self.meteorologia_cargando = False
+                self.clima_por_parcela = {
+                    **self.clima_por_parcela,
+                    parcela_id: {
+                        "icono": meteorologia["icono"],
+                        "condicion": meteorologia["condicion"],
+                    },
+                }
 
     @rx.event
     def volver_al_panel(self):
@@ -1664,7 +1741,7 @@ class DashboardState(rx.State):
             self.mensaje_formulario = (
                 f"Parcela «{nombre}» añadida a esta maqueta con un único sector."
             )
-            return
+            return DashboardState.cargar_clima_fichas()
 
         self.mensaje_formulario = ""
         self.creando_parcela = False

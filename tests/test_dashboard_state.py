@@ -7,6 +7,7 @@ from agrotechEFA2026.state.dashboard_state import (
     _crear_parcelas_demo,
     _crear_sectores_demo,
     _iconos_cultivo_parcela,
+    _agrupar_parcelas_por_ubicacion,
     _punto_en_poligono,
     _punto_interior_poligono,
     _ubicar_etiqueta_sector,
@@ -175,6 +176,19 @@ def test_iconos_de_parcela_sin_cultivo_activado_mantienen_el_fallback():
     ]
 
     assert _iconos_cultivo_parcela("1", sectores) == [""] * 6
+
+
+def test_agrupa_parcelas_para_consultar_clima_una_vez_por_ubicacion():
+    parcelas = [
+        {"id": "1", "municipality": "Motril", "province": "Granada"},
+        {"id": "2", "municipality": " Motril ", "province": "Granada"},
+        {"id": "3", "municipality": "Motril", "province": "Málaga"},
+    ]
+
+    assert _agrupar_parcelas_por_ubicacion(parcelas) == {
+        ("Motril", "Granada"): ["1", "2"],
+        ("Motril", "Málaga"): ["3"],
+    }
 
 
 def test_nueva_parcela_se_crea_siempre_con_forma_dibujada_y_contorno():
