@@ -5,6 +5,7 @@ import pytest
 from agrotechEFA2026.state.dashboard_state import (
     _crear_parcela_dibujada,
     _crear_parcelas_demo,
+    _crear_notificaciones_demo,
     _crear_sectores_demo,
     _iconos_cultivo_parcela,
     _agrupar_parcelas_por_ubicacion,
@@ -366,6 +367,41 @@ def test_sectores_afectados_muestran_los_estados_de_aviso_de_ejemplo():
         for sector in sectores
         if sector["demo_alert"]
     } == {"1": "warning", "5": "danger"}
+
+
+def test_notificaciones_de_demo_enlazan_al_sector_de_origen_y_priorizan_peligros():
+    notificaciones = _crear_notificaciones_demo(
+        _crear_parcelas_demo(),
+        _crear_sectores_demo(),
+    )
+
+    assert [
+        (
+            aviso["severity"],
+            aviso["parcel_name"],
+            aviso["sector_name"],
+            aviso["url"],
+        )
+        for aviso in notificaciones
+    ] == [
+        ("danger", "Invernadero norte", "Sector 1", "/parcelas/2/sectores/5"),
+        ("warning", "Huerto de prácticas", "Sector 1", "/parcelas/1/sectores/1"),
+    ]
+
+
+def test_notificaciones_ignoran_estados_sin_nivel_y_fuentes_inexistentes():
+    assert _crear_notificaciones_demo(
+        [{"id": "1", "name": "Huerto"}],
+        [
+            {"id": "1", "parcel_id": "1", "name": "Sector 1"},
+            {
+                "id": "2",
+                "parcel_id": "2",
+                "name": "Sector 1",
+                "demo_alert": "danger",
+            },
+        ],
+    ) == []
 
 
 def test_etiqueta_sector_queda_dentro_de_parcela_dibujada_a_media_cuadricula():

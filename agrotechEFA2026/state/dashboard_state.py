@@ -855,6 +855,41 @@ def _crear_sectores_demo() -> list[dict[str, str]]:
     ]
 
 
+def _crear_notificaciones_demo(
+    parcelas: list[dict[str, str]],
+    sectores: list[dict[str, str]],
+) -> list[dict[str, str]]:
+    parcelas_por_id = {parcela["id"]: parcela for parcela in parcelas}
+    mensajes = {
+        "warning": "Aviso de ejemplo",
+        "danger": "Peligro de ejemplo",
+    }
+    notificaciones = []
+
+    for sector in sectores:
+        nivel = sector.get("demo_alert", "")
+        parcela = parcelas_por_id.get(sector["parcel_id"])
+        if nivel not in mensajes or parcela is None:
+            continue
+        notificaciones.append(
+            {
+                "id": f'{parcela["id"]}-{sector["id"]}',
+                "severity": nivel,
+                "message": mensajes[nivel],
+                "parcel_name": parcela["name"],
+                "sector_name": sector["name"],
+                "url": (
+                    f'/parcelas/{parcela["id"]}/sectores/{sector["id"]}'
+                ),
+            }
+        )
+
+    return sorted(
+        notificaciones,
+        key=lambda notificacion: notificacion["severity"] != "danger",
+    )
+
+
 def _iconos_cultivo_parcela(
     parcela_id: str,
     sectores: list[dict[str, str]],
@@ -1055,6 +1090,10 @@ class DashboardState(rx.State):
             for sector in self.sectores
             if sector["parcel_id"] == self.parcela_id_seleccionada
         ]
+
+    @rx.var
+    def notificaciones(self) -> list[dict[str, str]]:
+        return _crear_notificaciones_demo(self.parcelas, self.sectores)
 
     @rx.var
     def parcelas_con_iconos_cultivo(self) -> list[dict[str, str]]:
