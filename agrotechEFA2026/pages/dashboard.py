@@ -16,6 +16,159 @@ from ..state.dashboard_state import (
 )
 
 
+def tarjeta_notificacion(alerta: dict[str, rx.Var]) -> rx.Component:
+    return rx.popover.close(
+        rx.link(
+            rx.hstack(
+                rx.box(
+                    rx.cond(
+                        alerta["severity"] == "danger",
+                        rx.icon(
+                            tag="octagon-alert",
+                            size=20,
+                            color="#FF8A78",
+                        ),
+                        rx.icon(
+                            tag="triangle-alert",
+                            size=20,
+                            color=colors.ACCENT_GOLD,
+                        ),
+                    ),
+                    padding="2",
+                    border_radius="12px",
+                    background=colors.ICON_BACKGROUND,
+                ),
+                rx.vstack(
+                    rx.cond(
+                        alerta["severity"] == "danger",
+                        rx.badge(
+                            alerta["message"],
+                            color_scheme="red",
+                            variant="soft",
+                        ),
+                        rx.badge(
+                            alerta["message"],
+                            color_scheme="orange",
+                            variant="soft",
+                        ),
+                    ),
+                    rx.text(
+                        alerta["parcel_name"],
+                        color=colors.TEXT,
+                        size="2",
+                        weight="bold",
+                    ),
+                    rx.text(
+                        alerta["sector_name"],
+                        color=colors.MUTED_TEXT,
+                        size="1",
+                    ),
+                    spacing="1",
+                    align="start",
+                    width="100%",
+                ),
+                rx.spacer(),
+                rx.icon(
+                    tag="arrow-up-right",
+                    size=16,
+                    color=colors.MUTED_TEXT,
+                ),
+                align="center",
+                width="100%",
+                spacing="2",
+            ),
+            href=alerta["url"],
+            width="100%",
+            padding="2",
+            border_radius="14px",
+            color=colors.TEXT,
+            style={"textDecoration": "none"},
+            _hover={"background": colors.SURFACE_HOVER},
+        )
+    )
+
+
+def campana_notificaciones() -> rx.Component:
+    return rx.popover.root(
+        rx.popover.trigger(
+            rx.button(
+                rx.box(
+                    rx.icon(tag="bell-ring", size=19),
+                    rx.cond(
+                        DashboardState.notificaciones.length() > 0,
+                        rx.badge(
+                            DashboardState.notificaciones.length(),
+                            color_scheme="red",
+                            variant="solid",
+                            aria_label="Avisos activos",
+                            position="absolute",
+                            top="-8px",
+                            right="-10px",
+                        ),
+                        rx.fragment(),
+                    ),
+                    position="relative",
+                    width="20px",
+                    height="20px",
+                ),
+                aria_label="Abrir alertas y avisos",
+                color_scheme="orange",
+                variant="soft",
+                size="3",
+            )
+        ),
+        rx.popover.content(
+            rx.vstack(
+                rx.hstack(
+                    rx.icon(
+                        tag="bell-ring",
+                        size=19,
+                        color=colors.ACCENT_GOLD,
+                    ),
+                    rx.heading("Alertas y avisos", size="4", color=colors.TEXT),
+                    rx.spacer(),
+                    align="center",
+                    width="100%",
+                ),
+                rx.text(
+                    DashboardState.notificaciones.length(),
+                    " avisos activos",
+                    color=colors.MUTED_TEXT,
+                    size="2",
+                ),
+                rx.cond(
+                    DashboardState.notificaciones.length() > 0,
+                    rx.vstack(
+                        rx.foreach(
+                            DashboardState.notificaciones,
+                            tarjeta_notificacion,
+                        ),
+                        spacing="2",
+                        width="100%",
+                    ),
+                    rx.callout(
+                        "No hay alertas activas.",
+                        icon="circle_check",
+                        color_scheme="green",
+                        width="100%",
+                    ),
+                ),
+                spacing="3",
+                align="start",
+                width="100%",
+            ),
+            side="bottom",
+            align="end",
+            side_offset=8,
+            style={
+                "width": "min(360px, calc(100vw - 32px))",
+                "maxHeight": "70vh",
+                "overflowY": "auto",
+            },
+        ),
+    )
+
+
 def cabecera() -> rx.Component:
     return rx.hstack(
         rx.hstack(
@@ -32,6 +185,7 @@ def cabecera() -> rx.Component:
                 background="linear-gradient(145deg, #254B30, #13291B)",
                 border=f"1px solid {colors.BORDER}",
                 box_shadow="0 8px 24px rgba(0, 0, 0, 0.24)",
+                flex_shrink="0",
             ),
             rx.vstack(
                 rx.heading("Agrotech", size="6", color=colors.TEXT),
@@ -47,19 +201,22 @@ def cabecera() -> rx.Component:
             ),
             spacing="4",
             align="center",
+            width="75%",
         ),
-        rx.badge(
-            rx.icon(tag="radio", size=14),
-            rx.text("Maqueta interactiva"),
-            color_scheme="green",
-            variant="soft",
-            padding="2",
+        rx.box(
+            campana_notificaciones(),
+            position="absolute",
+            top="12px",
+            right="12px",
+            z_index="2",
         ),
         width="100%",
         align="center",
         justify="between",
+        spacing="0",
         wrap="wrap",
         padding="3",
+        position="relative",
         border=f"1px solid {colors.BORDER}",
         border_radius="22px",
         background="linear-gradient(110deg, rgba(23, 48, 31, 0.96), rgba(15, 32, 21, 0.88))",
@@ -1461,6 +1618,26 @@ def detalle_sector() -> rx.Component:
                     spacing="3",
                     align="center",
                 ),
+                rx.cond(
+                    DashboardState.sector_seleccionado["demo_alert"] == "danger",
+                    rx.callout(
+                        "Peligro de ejemplo en este sector. Revisa sus mediciones.",
+                        icon="octagon_alert",
+                        color_scheme="red",
+                        width="100%",
+                    ),
+                    rx.cond(
+                        DashboardState.sector_seleccionado["demo_alert"]
+                        == "warning",
+                        rx.callout(
+                            "Aviso de ejemplo en este sector. Revisa sus mediciones.",
+                            icon="triangle_alert",
+                            color_scheme="orange",
+                            width="100%",
+                        ),
+                        rx.fragment(),
+                    ),
+                ),
                 rx.text("Cultivo del sector", color=colors.TEXT, size="2"),
                 rx.select(
                     list(CULTIVOS),
@@ -1630,43 +1807,101 @@ def bienvenida_panel() -> rx.Component:
                     size="3",
                     max_width="560px",
                 ),
-                rx.badge(
-                    rx.icon(tag="radio", size=14),
-                    rx.text("Maqueta interactiva"),
-                    color_scheme="green",
-                    variant="soft",
-                ),
                 spacing="4",
                 align="start",
                 width="100%",
             ),
             rx.vstack(
+                rx.grid(
+                    rx.vstack(
+                        rx.text(
+                            "PARCELAS",
+                            color=colors.MUTED_TEXT,
+                            size="1",
+                            weight="bold",
+                            letter_spacing="0.1em",
+                            text_align="center",
+                        ),
+                        rx.heading(
+                            DashboardState.parcelas.length(),
+                            size="9",
+                            color=colors.ACCENT_GOLD,
+                            font_size={"initial": "48px", "md": "64px"},
+                            line_height="0.9",
+                        ),
+                        rx.text(
+                            "en tu panel",
+                            color=colors.MUTED_TEXT,
+                            size="1",
+                            text_align="center",
+                        ),
+                        spacing="2",
+                        align="center",
+                        justify="center",
+                        width="100%",
+                        min_height="142px",
+                        padding="3",
+                        border=f"1px solid {colors.BORDER}",
+                        border_radius="18px",
+                        background="rgba(8, 20, 12, 0.48)",
+                    ),
+                    rx.vstack(
+                        rx.hstack(
+                            rx.icon(
+                                tag="triangle-alert",
+                                size=15,
+                                color="#FF9B80",
+                            ),
+                            rx.text(
+                                "AVISOS ACTIVOS",
+                                color=colors.TEXT,
+                                size="1",
+                                weight="bold",
+                                letter_spacing="0.06em",
+                            ),
+                            spacing="1",
+                            align="center",
+                        ),
+                        rx.heading(
+                            DashboardState.notificaciones.length(),
+                            size="9",
+                            color="#FFAA85",
+                            font_size={"initial": "48px", "md": "64px"},
+                            line_height="0.9",
+                        ),
+                        rx.text(
+                            rx.cond(
+                                DashboardState.notificaciones.length() > 0,
+                                "Requieren atención",
+                                "Todo en orden",
+                            ),
+                            color=colors.TEXT,
+                            size="1",
+                            text_align="center",
+                        ),
+                        spacing="2",
+                        align="center",
+                        justify="center",
+                        width="100%",
+                        min_height="142px",
+                        padding="3",
+                        border="1px solid rgba(255, 138, 120, 0.55)",
+                        border_radius="18px",
+                        background=(
+                            "linear-gradient(145deg, rgba(91, 39, 31, 0.82), "
+                            "rgba(49, 27, 24, 0.82))"
+                        ),
+                    ),
+                    columns="2",
+                    spacing="2",
+                    width="100%",
+                ),
                 rx.text(
-                    "PARCELAS EN TU PANEL",
-                    color=colors.MUTED_TEXT,
-                    size="1",
-                    weight="bold",
-                    letter_spacing="0.12em",
-                ),
-                rx.heading(
-                    DashboardState.parcelas.length(),
-                    size="9",
-                    color=colors.ACCENT_GOLD,
-                    font_size={"initial": "72px", "md": "96px"},
-                    line_height="0.9",
-                ),
-                rx.box(
-                    width="48px",
-                    height="3px",
-                    background=colors.ACCENT_GOLD,
-                    border_radius="full",
-                ),
-                rx.text(
-                    "Espacios de cultivo listos para explorar",
+                    "Avisos vinculados a sus sectores de origen.",
                     color=colors.MUTED_TEXT,
                     size="2",
                     text_align="center",
-                    max_width="240px",
+                    max_width="300px",
                 ),
                 spacing="3",
                 align="center",
