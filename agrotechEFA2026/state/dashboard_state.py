@@ -889,6 +889,27 @@ def _agrupar_parcelas_por_ubicacion(
     return parcelas_por_ubicacion
 
 
+def _analizar_ruta_navegacion(ruta: str) -> tuple[str, ...] | None:
+    segmentos = [segmento for segmento in ruta.strip("/").split("/") if segmento]
+    if not segmentos:
+        return ("panel",)
+    if len(segmentos) == 2 and segmentos[0] == "nueva-parcela":
+        return ("creacion", segmentos[1])
+    if len(segmentos) == 2 and segmentos[0] == "parcelas":
+        return ("parcela", segmentos[1])
+    if (
+        len(segmentos) == 4
+        and segmentos[0] == "parcelas"
+        and segmentos[2] == "sectores"
+    ):
+        return ("sector", segmentos[1], segmentos[3])
+    if len(segmentos) == 2 and segmentos[0] == "dibujar-sectores":
+        return ("dibujo", segmentos[1])
+    if len(segmentos) == 3 and segmentos[0] == "redimensionar-sector":
+        return ("redimensionar", segmentos[1], segmentos[2])
+    return None
+
+
 def _crear_parcela_dibujada(
     parcela_id: str,
     nombre: str,
@@ -1142,6 +1163,117 @@ class DashboardState(rx.State):
         ]
 
     @rx.event
+    def sincronizar_ruta(self):
+        ruta = _analizar_ruta_navegacion(self.router.url.path)
+        if ruta is None:
+            return rx.redirect("/")
+
+        vista = ruta[0]
+        if vista == "panel":
+            self.parcela_id_seleccionada = ""
+            self.sector_id_seleccionado = ""
+            self.sector_abierto = False
+            self.creando_parcela = False
+            self.modo_dibujo_sectores = False
+            self.sector_id_redimensionar = ""
+            self.meteorologia_actual = _meteorologia_vacia()
+            self.meteorologia_cargando = False
+            self.error_meteorologia = ""
+            return DashboardState.cargar_clima_fichas()
+
+        if vista == "creacion":
+            try:
+                paso = int(ruta[1])
+            except ValueError:
+                return rx.redirect("/nueva-parcela/1")
+            if paso not in (1, 2, 3, 4):
+                return rx.redirect("/nueva-parcela/1")
+            for paso_previo in range(1, paso):
+                error = validar_paso_creacion_parcela(
+                    paso_previo,
+                    self.nuevo_nombre,
+                    self.nuevo_municipio,
+                    self.nueva_provincia,
+                    self.nueva_area,
+                    [
+                        {"x": int(punto["x"]), "y": int(punto["y"])}
+                        for punto in self.vertices_nueva_parcela
+                    ],
+                )
+                if error:
+                    self.paso_creacion_parcela = paso_previo
+                    self.creando_parcela = True
+                    self.error_formulario = error
+                    return rx.redirect(f"/nueva-parcela/{paso_previo}")
+            self.paso_creacion_parcela = paso
+            self.creando_parcela = True
+            self.parcela_id_seleccionada = ""
+            self.sector_abierto = False
+            self.modo_dibujo_sectores = False
+            self.error_formulario = ""
+            self.mensaje_formulario = ""
+            return
+
+        parcela_id = ruta[1]
+        parcela = next(
+            (item for item in self.parcelas if item["id"] == parcela_id),
+            None,
+        )
+        if parcela is None:
+            self.mensaje_formulario = "La parcela seleccionada ya no existe."
+            return rx.redirect("/")
+        self.parcela_id_seleccionada = parcela_id
+        self.creando_parcela = False
+        self.parcela_id_pendiente_eliminar = ""
+
+        if vista == "parcela":
+            sectores = [
+                sector
+                for sector in self.sectores
+                if sector["parcel_id"] == parcela_id
+            ]
+            if not any(
+                sector["id"] == self.sector_id_seleccionado
+                for sector in sectores
+            ):
+                self.sector_id_seleccionado = sectores[0]["id"] if sectores else ""
+            self.sector_abierto = False
+            self.modo_dibujo_sectores = False
+            self.sector_id_redimensionar = ""
+            self.meteorologia_actual = _meteorologia_vacia()
+            self.meteorologia_cargando = True
+            self.error_meteorologia = ""
+            return DashboardState.cargar_meteorologia(parcela_id)
+
+        if vista == "sector":
+            sector_id = ruta[2]
+            if not any(
+                sector["id"] == sector_id and sector["parcel_id"] == parcela_id
+                for sector in self.sectores
+            ):
+                return rx.redirect(f"/parcelas/{parcela_id}")
+            self.sector_id_seleccionado = sector_id
+            self.sector_abierto = True
+            self.modo_dibujo_sectores = False
+            self.sector_id_redimensionar = ""
+            return
+
+        self.sector_abierto = False
+        self.modo_dibujo_sectores = True
+        if vista == "dibujo":
+            self.sector_id_redimensionar = ""
+            return
+
+        sector_id = ruta[2]
+        if not any(
+            sector["id"] == sector_id and sector["parcel_id"] == parcela_id
+            for sector in self.sectores
+        ):
+            return rx.redirect(f"/parcelas/{parcela_id}")
+        self.sector_id_seleccionado = sector_id
+        self.sector_id_redimensionar = sector_id
+
+    @rx.event
     def actualizar_nombre(self, valor: str):
         self.nuevo_nombre = valor
 
@@ -1200,6 +1332,9 @@ class DashboardState(rx.State):
         self.mensaje_dibujo_sector = ""
         self.sector_id_redimensionar = ""
         self.zoom_porcentaje = ZOOM_MINIMO
+        return rx.redirect(
+            f"/dibujar-sectores/{self.parcela_id_seleccionada}"
+        )
 
     @rx.event
     def iniciar_redimension_sector(self):
@@ -1218,6 +1353,9 @@ class DashboardState(rx.State):
         self.mensaje_dibujo_sector = (
             f"Dibuja el nuevo contorno de {sector['name']}. "
             "El sector actual se conservará si cancelas."
+        )
+        return rx.redirect(
+            f"/redimensionar-sector/{self.parcela_id_seleccionada}/{sector['id']}"
         )
 
     @rx.event
@@ -1316,7 +1454,7 @@ class DashboardState(rx.State):
             self.mensaje_dibujo_sector = (
                 "Sector redimensionado en esta maqueta; se conservan sus datos."
             )
-            return
+            return rx.redirect(f"/parcelas/{self.parcela_id_seleccionada}")
 
         sector_id = str(
             max(
@@ -1398,15 +1536,20 @@ class DashboardState(rx.State):
         self.sector_id_redimensionar = ""
         self.error_dibujo_sector = ""
         self.mensaje_dibujo_sector = ""
+        return rx.redirect(f"/parcelas/{parcela_id}")
 
     @rx.event
     def cancelar_dibujo_sectores(self):
+        parcela_id = self.parcela_id_seleccionada
         self.modo_dibujo_sectores = False
         self.vertices_sector_en_edicion = []
         self.sectores_dibujados_temporales = []
         self.sector_id_redimensionar = ""
         self.error_dibujo_sector = ""
         self.mensaje_dibujo_sector = ""
+        if parcela_id:
+            return rx.redirect(f"/parcelas/{parcela_id}")
+        return rx.redirect("/")
 
     @rx.event
     def actualizar_tipo_sensor(self, valor: str):
@@ -1427,6 +1570,9 @@ class DashboardState(rx.State):
 
     @rx.event
     def confirmar_eliminacion_parcela(self):
+        eliminar_seleccionada = (
+            self.parcela_id_seleccionada == self.parcela_id_pendiente_eliminar
+        )
         try:
             self.parcelas, self.sectores = eliminar_parcela_de_datos(
                 self.parcelas,
@@ -1444,6 +1590,8 @@ class DashboardState(rx.State):
             self.sector_abierto = False
         self.parcela_id_pendiente_eliminar = ""
         self.mensaje_formulario = "Parcela eliminada de esta maqueta."
+        if eliminar_seleccionada:
+            return rx.redirect("/")
 
     @rx.event
     def solicitar_eliminacion_sector(self, sector_id: str):
@@ -1464,6 +1612,9 @@ class DashboardState(rx.State):
     @rx.event
     def confirmar_eliminacion_sector(self):
         sector_id = self.sector_id_pendiente_eliminar
+        volver_a_parcela = (
+            self.sector_abierto and self.sector_id_seleccionado == sector_id
+        )
         try:
             self.sectores = eliminar_sector_de_datos(
                 self.sectores,
@@ -1486,6 +1637,8 @@ class DashboardState(rx.State):
         self.sector_abierto = False
         self.sector_id_pendiente_eliminar = ""
         self.mensaje_sensor = "Sector eliminado de esta maqueta."
+        if volver_a_parcela:
+            return rx.redirect(f"/parcelas/{self.parcela_id_seleccionada}")
 
     @rx.event(background=True)
     async def cargar_clima_fichas(self):
@@ -1551,7 +1704,7 @@ class DashboardState(rx.State):
         self.meteorologia_actual = _meteorologia_vacia()
         self.meteorologia_cargando = True
         self.error_meteorologia = ""
-        return DashboardState.cargar_meteorologia(parcela_id)
+        return rx.redirect(f"/parcelas/{parcela_id}")
 
     @rx.event(background=True)
     async def cargar_meteorologia(self, parcela_id: str):
@@ -1617,6 +1770,7 @@ class DashboardState(rx.State):
         self.meteorologia_actual = _meteorologia_vacia()
         self.meteorologia_cargando = False
         self.error_meteorologia = ""
+        return rx.redirect("/")
 
     @rx.event
     def abrir_creacion_parcela(self):
@@ -1624,6 +1778,7 @@ class DashboardState(rx.State):
         self.paso_creacion_parcela = 1
         self.error_formulario = ""
         self.mensaje_formulario = ""
+        return rx.redirect("/nueva-parcela/1")
 
     @rx.event
     def avanzar_paso_creacion_parcela(self):
@@ -1647,6 +1802,7 @@ class DashboardState(rx.State):
         self.paso_creacion_parcela += 1
         self.error_formulario = ""
         self.mensaje_formulario = ""
+        return rx.redirect(f"/nueva-parcela/{self.paso_creacion_parcela}")
 
     @rx.event
     def retroceder_paso_creacion_parcela(self):
@@ -1654,12 +1810,14 @@ class DashboardState(rx.State):
             self.paso_creacion_parcela -= 1
         self.error_formulario = ""
         self.mensaje_formulario = ""
+        return rx.redirect(f"/nueva-parcela/{self.paso_creacion_parcela}")
 
     @rx.event
     def volver_a_lista_parcelas(self):
         self.creando_parcela = False
         self.error_formulario = ""
         self.mensaje_formulario = ""
+        return rx.redirect("/")
 
     @rx.event
     def abrir_sector(self, sector_id: str):
@@ -1674,11 +1832,15 @@ class DashboardState(rx.State):
         self.sector_abierto = True
         self.sector_id_redimensionar = ""
         self.mensaje_sensor = ""
+        return rx.redirect(
+            f"/parcelas/{self.parcela_id_seleccionada}/sectores/{sector_id}"
+        )
 
     @rx.event
     def volver_a_parcela(self):
         self.sector_abierto = False
         self.sector_id_pendiente_eliminar = ""
+        return rx.redirect(f"/parcelas/{self.parcela_id_seleccionada}")
 
     @rx.event
     def crear_parcela(self, opcion_sectores: str):
@@ -1741,7 +1903,8 @@ class DashboardState(rx.State):
             self.mensaje_formulario = (
                 f"Parcela «{nombre}» añadida a esta maqueta con un único sector."
             )
-            return DashboardState.cargar_clima_fichas()
+            self.creando_parcela = False
+            return rx.redirect("/")
 
         self.mensaje_formulario = ""
         self.creando_parcela = False
@@ -1761,7 +1924,7 @@ class DashboardState(rx.State):
         self.meteorologia_actual = _meteorologia_vacia()
         self.meteorologia_cargando = True
         self.error_meteorologia = ""
-        return DashboardState.cargar_meteorologia(parcela_id)
+        return rx.redirect(f"/dibujar-sectores/{parcela_id}")
 
     @rx.event
     def dividir_sector(self, orientacion: str):

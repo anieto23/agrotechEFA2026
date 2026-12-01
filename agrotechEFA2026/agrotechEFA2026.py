@@ -9,9 +9,17 @@ from .state.dashboard_state import DashboardState
 actualizar_bd()
 
 app = rx.App(api_transformer=api)
-app.add_page(
-    dashboard,
-    route="/",
-    title="Agrotech | Panel de control",
-    on_load=DashboardState.cargar_clima_fichas,
-)
+for ruta in (
+    "/redimensionar-sector/[parcela_id]/[sector_id]",
+    "/parcelas/[parcela_id]/sectores/[sector_id]",
+    "/dibujar-sectores/[parcela_id]",
+    "/nueva-parcela/[paso]",
+    "/parcelas/[parcela_id]",
+    "/",
+):
+    app.add_page(
+        dashboard,
+        route=ruta,
+        title="Agrotech | Panel de control",
+        on_load=DashboardState.sincronizar_ruta,
+    )

@@ -8,6 +8,7 @@ from agrotechEFA2026.state.dashboard_state import (
     _crear_sectores_demo,
     _iconos_cultivo_parcela,
     _agrupar_parcelas_por_ubicacion,
+    _analizar_ruta_navegacion,
     _punto_en_poligono,
     _punto_interior_poligono,
     _ubicar_etiqueta_sector,
@@ -30,6 +31,37 @@ from agrotechEFA2026.state.dashboard_state import (
     validar_paso_creacion_parcela,
     validar_sector_dibujado,
 )
+
+
+@pytest.mark.parametrize(
+    ("ruta", "esperada"),
+    [
+        ("/", ("panel",)),
+        ("/nueva-parcela/3", ("creacion", "3")),
+        ("/parcelas/12", ("parcela", "12")),
+        ("/parcelas/12/sectores/4", ("sector", "12", "4")),
+        ("/dibujar-sectores/12", ("dibujo", "12")),
+        (
+            "/redimensionar-sector/12/4",
+            ("redimensionar", "12", "4"),
+        ),
+    ],
+)
+def test_analiza_rutas_de_navegacion_validas(ruta, esperada):
+    assert _analizar_ruta_navegacion(ruta) == esperada
+
+
+@pytest.mark.parametrize(
+    "ruta",
+    [
+        "/ruta-desconocida",
+        "/parcelas",
+        "/parcelas/12/sectores",
+        "/parcelas/12/otro/4",
+    ],
+)
+def test_rechaza_rutas_de_navegacion_desconocidas(ruta):
+    assert _analizar_ruta_navegacion(ruta) is None
 
 
 @pytest.mark.parametrize(
