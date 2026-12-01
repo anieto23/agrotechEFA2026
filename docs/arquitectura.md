@@ -30,7 +30,7 @@ lectura y excluye los que no tienen sensor o dato disponible.
 ## Base de datos
 
 - `agrotechEFA2026/db/models.py`: tablas del contrato con **SQLModel** (lo que recomienda Reflex 0.10 para apps nuevas), tipos de medida —incluido pH en su escala 0–14, sin óptimos de cultivo inventados— y acciones permitidas según la parcela sea de interior o exterior.
-- `agrotechEFA2026/db/session.py`: conexión. SQLite por defecto; para cambiar de motor basta `AGROTECH_DB_URL`.
+- `agrotechEFA2026/db/session.py`: conexión. SQLite por defecto; para cambiar de motor basta `AGROTECH_DB_URL` en el `.env` (p. ej. PostgreSQL de Supabase, con el driver psycopg 3). Las migraciones valen para los dos motores.
 - `agrotechEFA2026/db/seguridad.py`: contraseñas con PBKDF2-SHA256 y claves de aparatos con SHA-256 (solo librería estándar).
 - `agrotechEFA2026/db/seed.py`: datos de ejemplo con los mismos ids que el simulador.
 - `agrotechEFA2026/db/consultas.py`: funciones que usa la interfaz para leer y guardar. Cada una comprueba el permiso (dueño o técnico invitado) y valida los datos (medidas, posición dentro de la parcela, umbrales, acciones según interior o exterior).

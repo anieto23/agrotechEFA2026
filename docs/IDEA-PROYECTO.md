@@ -49,3 +49,12 @@ Las tablas, la API y las funciones de `db/` están en **`docs/contrato.md`**. So
 5. **Móvil primero:** el plano debe poder usarse en 375 px (zoom o lista de sensores como alternativa).
 6. **El plano:** empezar con «clic en la cuadrícula para colocar». Arrastrar con el ratón queda para después, y antes hay que comprobar en la documentación de Reflex cómo se hace.
 7. **Cambios del esquema o la API** afectan a todos: se avisa en el grupo antes de unirlos.
+
+## Pendiente para la entrega (apuntado el 1-dic)
+| Qué | Detalle | Quién (orientativo) |
+|---|---|---|
+| Base de datos en Supabase | PostgreSQL en la nube para la demo y la entrega. El código ya lo admite (ver README, «Base de datos en Supabase»); falta crear el proyecto y poner la URL en el `.env` | A |
+| Crear usuario | Registro con nombre y contraseña (contraseña con hash, nunca en claro) e inicio de sesión | A (datos) y C (pantalla) |
+| Menú del usuario | Foto del usuario arriba a la derecha; al pulsarla, cambiar foto, nombre y contraseña (pidiendo la contraseña actual) | A (datos) y C o B (pantalla) |
+| Campana de avisos | Icono de campana a la derecha de la foto, con el número de avisos sin leer de sus parcelas; al pulsarla, la lista para marcarlos como leídos | C (pantalla); los datos ya existen (`alertas_pendientes`, `marcar_alerta_leida`) |
+| Simulador de sensores | Genera lecturas realistas en JSON y las envía a la API como un sensor de verdad. **Ya existe** (`scripts/gen_sample_data.py` y `scripts/esp32_virtual.py`, con pH): falta comprobar que cubre lo que queremos enseñar | D |
