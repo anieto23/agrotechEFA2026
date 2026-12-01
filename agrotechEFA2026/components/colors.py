@@ -1,12 +1,19 @@
-TEXT = "#CACACA"
-ICON_BACKGROUND = "#CACACA"
-DASHBOARD_BACKGROUND = "#272727"
-PARCEL_STATUS = "#16A34A"
+TEXT = "#EAF3E6"
+MUTED_TEXT = "#AFC1AD"
+DASHBOARD_BACKGROUND = "#0A1710"
+SURFACE = "#12251A"
+SURFACE_ELEVATED = "#193323"
+SURFACE_HOVER = "#24452C"
+BORDER = "#2D4B35"
+ICON_BACKGROUND = "#213D29"
+PARCEL_STATUS = "#9BDB6C"
+ACCENT_GOLD = "#F2C66D"
+ACCENT_WATER = "#76D6C7"
 
 SENSOR = {
-    "temperatura": "#EA580C",
-    "humedad_suelo": "#2563EB",
-    "humedad_ambiental": "#0891B2",
-    "luminosidad": "#CA8A04",
-    "ph": "#7C3AED",
+    "temperatura": "#F58A55",
+    "humedad_suelo": "#69AFFF",
+    "humedad_ambiental": "#5CCBC9",
+    "luminosidad": "#F2C66D",
+    "ph": "#B89AFF",
 }
