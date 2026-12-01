@@ -3,6 +3,9 @@
 Registro de cómo ha ido creciendo el proyecto, como piden las bases del reto. Lo más reciente, arriba.
 **Cada PR añade aquí una línea** (fecha, quién, qué y número de PR). El detalle está en el historial de GitHub.
 
+## 1-dic-2026
+- **efapro (A, datos):** la app puede usar una base PostgreSQL de Supabase con solo poner su URL en el `.env` (comprobado que las migraciones se traducen bien a PostgreSQL); se apuntan las tareas pendientes para la entrega: crear usuario, menú del usuario con foto, campana de avisos y simulador.
+
 ## 24-nov-2026
 - **efapro (A, datos):** los documentos de texto del equipo van en `docs/documentos/` y las tablas, fotos y la presentación en `data/`, cada carpeta con su README; las IAs lo saben y un test avisa si algo queda fuera de su sitio.
 

@@ -22,8 +22,24 @@ python -m reflex run              # web en http://localhost:3000
 ## Base de datos
 
 Tablas, API y funciones descritas en [`docs/contrato.md`](docs/contrato.md); el código está en
-`agrotechEFA2026/db/`. Por defecto usa SQLite (`agrotech.db`); para MySQL/MariaDB, define
-`AGROTECH_DB_URL` (ver `.env.example`).
+`agrotechEFA2026/db/`. Por defecto usa SQLite (`agrotech.db`, uno en cada ordenador); para
+usar otra base (PostgreSQL de Supabase, MySQL…), define `AGROTECH_DB_URL` en el `.env`.
+
+### Base de datos en Supabase (PostgreSQL en la nube)
+
+1. En [supabase.com](https://supabase.com) crea un proyecto (plan gratuito) y apunta la
+   contraseña de la base de datos.
+2. Pulsa **Connect** → **Session pooler** y copia la URL (la «Direct connection» solo va por
+   IPv6 y en muchas redes no conecta).
+3. Copia `.env.example` como `.env` y pon `AGROTECH_DB_URL=<esa URL>?sslmode=require`,
+   cambiando `[YOUR-PASSWORD]` por la contraseña. El `.env` no se sube a GitHub.
+4. `python -m agrotechEFA2026.db.migrar` crea las tablas; `python -m agrotechEFA2026.db.seed`
+   añade los datos de ejemplo.
+
+Para programar, mejor cada uno con su SQLite: si alguien prueba en su rama una migración que
+aún no está en `main`, la base compartida pasa a una versión que los demás no tienen y su app
+no arranca hasta que la unan. Supabase es para la demo y la entrega. El plan gratuito se
+pausa tras una semana sin uso: se reactiva desde el panel.
 
 Datos de ejemplo (2 usuarios, las 3 parcelas del simulador y 15 sensores):
 

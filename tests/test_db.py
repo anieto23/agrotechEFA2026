@@ -17,7 +17,7 @@ from agrotechEFA2026.db.models import (
     User,
 )
 from agrotechEFA2026.db.seguridad import hash_api_key, hash_password, verificar_password
-from agrotechEFA2026.db.session import crear_motor, crear_tablas
+from agrotechEFA2026.db.session import crear_motor, crear_tablas, normalizar_url
 from scripts import gen_sample_data as simulador
 
 PASSWORDS = {"farmer": "prueba-agricultor", "technician": "prueba-tecnico"}
@@ -116,3 +116,15 @@ def test_nombre_de_usuario_unico(s, claves):
     s.add(User(username="agricultor", password_hash="x"))
     with pytest.raises(IntegrityError):
         s.commit()
+
+
+@pytest.mark.parametrize("url", ["postgresql://u:c@host:5432/postgres", "postgres://u:c@host:5432/postgres"])
+def test_url_de_supabase_usa_psycopg(url):
+    assert normalizar_url(url) == "postgresql+psycopg://u:c@host:5432/postgres"
+    # Crear el motor no conecta: solo comprueba que el driver está instalado
+    assert crear_motor(url).dialect.driver == "psycopg"
+
+
+def test_otras_url_no_se_tocan():
+    for url in ("sqlite:///agrotech.db", "postgresql+psycopg://u:c@h/db", "mysql+pymysql://u:c@h/db"):
+        assert normalizar_url(url) == url

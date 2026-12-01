@@ -4,3 +4,5 @@ fastapi>=0.115
 requests>=2.31
 pytest>=8
 fpdf2>=2.7
+psycopg[binary]>=3.2
+python-dotenv>=1.0
