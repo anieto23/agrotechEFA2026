@@ -3,6 +3,11 @@
 ## Aplicación y panel
 
 - `agrotechEFA2026/agrotechEFA2026.py` crea la aplicación Reflex y registra la página principal.
+- `agrotechEFA2026/pages/login.py` contiene el inicio de sesión y el registro; las rutas del
+  panel redirigen a esa página cuando no hay una sesión autenticada.
+- `agrotechEFA2026/state/auth_state.py` mantiene la identidad en el estado del servidor por
+  sesión. `agrotechEFA2026/db/usuarios.py` comprueba credenciales y registra agricultores,
+  guardando las contraseñas con hash.
 - `agrotechEFA2026/pages/dashboard.py` compone el listado de parcelas, el resumen y las vistas de parcela y sector.
 - `agrotechEFA2026/state/dashboard_state.py` mantiene los datos de demostración por sesión,
   solo permite crear parcelas dibujando su contorno, valida los sectores dibujados y calcula

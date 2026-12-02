@@ -6,6 +6,7 @@ import reflex as rx
 
 from ..components import colors
 from ..services.meteorologia import ErrorMeteorologia, obtener_meteorologia_actual
+from .auth_state import AuthState
 
 FORMAS = {
     "rectangulo": "Rectángulo",
@@ -1202,7 +1203,12 @@ class DashboardState(rx.State):
         ]
 
     @rx.event
-    def sincronizar_ruta(self):
+    async def sincronizar_ruta(self):
+        auth = await self.get_state(AuthState)
+        if auth._usuario_id is None:
+            auth._ruta_pendiente = self.router.url.path
+            return rx.redirect("/login")
+
         ruta = _analizar_ruta_navegacion(self.router.url.path)
         if ruta is None:
             return rx.redirect("/")

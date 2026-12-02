@@ -3,6 +3,7 @@ import reflex as rx
 from ..components import colors
 from ..components.parcel_map import contorno_parcela_svg, parcela_map
 from ..components.sensor_card import sensor_card
+from ..state.auth_state import AuthState
 from ..state.dashboard_state import (
     CULTIVOS,
     ICONOS_CULTIVO_POR_PARCELA,
@@ -201,10 +202,23 @@ def cabecera() -> rx.Component:
             ),
             spacing="4",
             align="center",
-            width="75%",
+            width={"initial": "60%", "sm": "75%"},
         ),
         rx.box(
-            campana_notificaciones(),
+            rx.hstack(
+                campana_notificaciones(),
+                rx.button(
+                    rx.icon(tag="log-out", size=18),
+                    on_click=AuthState.cerrar_sesion,
+                    aria_label="Cerrar sesión",
+                    title="Cerrar sesión",
+                    color_scheme="gray",
+                    variant="soft",
+                    size="2",
+                ),
+                align="center",
+                spacing="1",
+            ),
             position="absolute",
             top="12px",
             right="12px",
@@ -1928,83 +1942,91 @@ def bienvenida_panel() -> rx.Component:
 def dashboard() -> rx.Component:
     """Página de parcelas, sectores y mediciones de demostración."""
 
-    return rx.box(
-        rx.vstack(
-            cabecera(),
-            rx.box(height="1px", width="100%", background=colors.BORDER),
-            rx.cond(
-                DashboardState.parcela_id_seleccionada == "",
+    return rx.cond(
+        AuthState.autenticado,
+        rx.box(
+            rx.vstack(
+                cabecera(),
+                rx.box(height="1px", width="100%", background=colors.BORDER),
                 rx.cond(
-                    DashboardState.creando_parcela,
-                    pantalla_creacion_parcela(),
-                    rx.vstack(
-                        bienvenida_panel(),
-                        rx.hstack(
-                            rx.vstack(
-                                rx.heading("Tus parcelas", size="6", color=colors.TEXT),
-                                rx.text(
-                                    "Abre un espacio de cultivo para ver su plano y sus lecturas.",
-                                    color=colors.MUTED_TEXT,
-                                    size="2",
-                                ),
-                                spacing="1",
-                                align="start",
-                            ),
-                            rx.spacer(),
-                            rx.button(
-                                rx.icon(tag="plus", size=18),
-                                "Añadir parcela",
-                                on_click=DashboardState.abrir_creacion_parcela,
-                                color_scheme="green",
-                                size="3",
-                            ),
-                            width="100%",
-                            align="center",
-                            wrap="wrap",
-                        ),
-                        rx.cond(
-                            DashboardState.parcelas.length() > 0,
-                            rx.grid(
-                                rx.foreach(
-                                    DashboardState.parcelas_con_iconos_cultivo,
-                                    tarjeta_parcela,
-                                ),
-                                columns={"initial": "1", "sm": "2", "lg": "3"},
-                                spacing="4",
-                                width="100%",
-                            ),
-                            rx.callout(
-                                "Todavía no hay parcelas. Pulsa «Añadir parcela» para crear una.",
-                                icon="sprout",
-                                color_scheme="green",
-                                width="100%",
-                            ),
-                        ),
-                        spacing="4",
-                        align="start",
-                        width="100%",
-                    ),
-                ),
-                rx.cond(
-                    DashboardState.modo_dibujo_sectores,
-                    pantalla_dibujo_sectores(),
+                    DashboardState.parcela_id_seleccionada == "",
                     rx.cond(
-                        DashboardState.sector_abierto,
-                        detalle_sector(),
-                        detalle_parcela(),
+                        DashboardState.creando_parcela,
+                        pantalla_creacion_parcela(),
+                        rx.vstack(
+                            bienvenida_panel(),
+                            rx.hstack(
+                                rx.vstack(
+                                    rx.heading(
+                                        "Tus parcelas",
+                                        size="6",
+                                        color=colors.TEXT,
+                                    ),
+                                    rx.text(
+                                        "Abre un espacio de cultivo para ver su plano y sus lecturas.",
+                                        color=colors.MUTED_TEXT,
+                                        size="2",
+                                    ),
+                                    spacing="1",
+                                    align="start",
+                                ),
+                                rx.spacer(),
+                                rx.button(
+                                    rx.icon(tag="plus", size=18),
+                                    "Añadir parcela",
+                                    on_click=DashboardState.abrir_creacion_parcela,
+                                    color_scheme="green",
+                                    size="3",
+                                ),
+                                width="100%",
+                                align="center",
+                                wrap="wrap",
+                            ),
+                            rx.cond(
+                                DashboardState.parcelas.length() > 0,
+                                rx.grid(
+                                    rx.foreach(
+                                        DashboardState.parcelas_con_iconos_cultivo,
+                                        tarjeta_parcela,
+                                    ),
+                                    columns={"initial": "1", "sm": "2", "lg": "3"},
+                                    spacing="4",
+                                    width="100%",
+                                ),
+                                rx.callout(
+                                    "Todavía no hay parcelas. Pulsa «Añadir parcela» para crear una.",
+                                    icon="sprout",
+                                    color_scheme="green",
+                                    width="100%",
+                                ),
+                            ),
+                            spacing="4",
+                            align="start",
+                            width="100%",
+                        ),
+                    ),
+                    rx.cond(
+                        DashboardState.modo_dibujo_sectores,
+                        pantalla_dibujo_sectores(),
+                        rx.cond(
+                            DashboardState.sector_abierto,
+                            detalle_sector(),
+                            detalle_parcela(),
+                        ),
                     ),
                 ),
+                spacing="6",
+                width="100%",
+                max_width="1200px",
+                align="start",
             ),
-            spacing="6",
+            min_height="100vh",
             width="100%",
-            max_width="1200px",
-            align="start",
+            style={"padding": "20px"},
+            background=(
+                "radial-gradient(ellipse at 16% 0%, #183522 0%, "
+                f"{colors.DASHBOARD_BACKGROUND} 46%, #07110B 100%)"
+            ),
         ),
-        min_height="100vh",
-        width="100%",
-        style={"padding": "20px"},
-        background=(
-            "radial-gradient(ellipse at 16% 0%, #183522 0%, "
-            f"{colors.DASHBOARD_BACKGROUND} 46%, #07110B 100%)"
-        ),
+        rx.fragment(),
     )

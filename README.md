@@ -51,6 +51,13 @@ Muestra las contraseñas de `agricultor` y `tecnico` si no están en `AGROTECH_P
 `AGROTECH_PASS_TECHNICIAN`, y guarda las claves de los aparatos en `claves_demo.json` para
 el simulador (`--claves claves_demo.json`).
 
+## Acceso de usuarios
+
+La aplicación abre `/login` cuando no hay una sesión iniciada. Desde esa página se puede
+iniciar sesión o registrar una cuenta nueva; los registros se crean con el rol de agricultor
+y las contraseñas se guardan con hash. Para empezar, también se pueden usar las cuentas de
+ejemplo creadas por `db.seed`.
+
 Cada parcela se divide en **sectores** (zonas con su cultivo y como mucho un sensor de cada
 tipo). Si se dibuja a mano, guarda también su contorno.
 
