@@ -27,6 +27,10 @@ class AuthState(rx.State):
     def autenticado(self) -> bool:
         return self._usuario_id is not None
 
+    @rx.var
+    def puede_editar(self) -> bool:
+        return self._rol == "farmer"
+
     @rx.event
     def comprobar_sesion(self):
         if self._usuario_id is not None:
@@ -94,7 +98,11 @@ class AuthState(rx.State):
         return rx.redirect(destino)
 
     @rx.event
-    def cerrar_sesion(self):
+    async def cerrar_sesion(self):
+        from .dashboard_state import DashboardState
+
+        panel = await self.get_state(DashboardState)
+        panel._limpiar_datos_usuario()
         self._usuario_id = None
         self._usuario_nombre = ""
         self._rol = ""

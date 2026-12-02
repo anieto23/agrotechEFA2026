@@ -39,7 +39,7 @@ Sin un umbral configurado, la lectura queda en estado `no_range` y no genera una
 
 **crop_ranges** (óptimos por cultivo y magnitud): `crop_id` (FK crops) · `type` (tipo de medida) · `optimal_min`, `optimal_max` (float) · `source` (str, **obligatorio**: de dónde sale el dato). Único por (`crop_id`, `type`). Se usa una tabla aparte para poder añadir magnitudes nuevas sin cambiar el esquema.
 
-**sectors** (zonas de la parcela): `parcel_id` (FK parcels) · `name` (str: «Sector 1», «Sector 2»…) · `crop_id` (FK crops, opcional: vacío = sin cultivo) · `left_pct`, `top_pct`, `width_pct`, `height_pct` (float, % del plano desde la esquina superior izquierda) · `api_key_hash` (str: la clave del aparato se guarda con hash) · `active` (bool).
+**sectors** (zonas de la parcela): `parcel_id` (FK parcels) · `name` (str: «Sector 1», «Sector 2»…) · `crop_id` (FK crops, opcional: vacío = sin cultivo) · `left_pct`, `top_pct`, `width_pct`, `height_pct` (float, % del plano desde la esquina superior izquierda) · `outline` (JSON opcional: vértices `[[x, y], ...]` en % para sectores dibujados; si está vacío se usan los límites rectangulares) · `api_key_hash` (str: la clave del aparato se guarda con hash) · `active` (bool).
 
 **sensors**: `sector_id` (FK sectors) · `type` · `unit` · `description` (str) · `threshold_low`, `threshold_high` (float, opcionales: si están vacíos se usan los óptimos del cultivo del sector) · `active` (bool). Único por (`sector_id`, `type`).
 
@@ -109,10 +109,13 @@ La interfaz de Reflex llama a estas funciones directamente (no pasa por la API).
 # db/consultas.py
 listar_parcelas(usuario_id: int) -> list[Parcel]
 obtener_parcela(usuario_id: int, parcela_id: int) -> Parcel | None
-crear_parcela(usuario_id: int, nombre: str, tipo: str, area_m2: float, forma: str, municipio: str, provincia: str, contorno: list | None = None) -> Parcel   # crea también su «Sector 1»; contorno solo con forma "drawn"
+crear_parcela(usuario_id: int, nombre: str, tipo: str, area_m2: float, forma: str, municipio: str, provincia: str, contorno: list | None = None, crear_sector_inicial: bool = True) -> Parcel   # False permite guardar la parcela antes de dibujar sectores
 validar_contorno(vertices) -> list[list[float]]   # sin base de datos: mínimo 3 vértices, dentro del plano, sin repetir ni cruzarse
 eliminar_parcela(usuario_id: int, parcela_id: int) -> None   # borra sectores, sensores, lecturas, alertas y acciones
 listar_sectores(usuario_id: int, parcela_id: int) -> list[Sector]
+crear_sectores_dibujados(usuario_id: int, parcela_id: int, sectores: list[tuple[str, list[list[float]]]]) -> list[Sector]   # guarda los polígonos y sus límites
+actualizar_contorno_sector(usuario_id: int, sector_id: int, vertices: list[list[float]]) -> Sector   # conserva cultivo y sensores
+eliminar_sector(usuario_id: int, sector_id: int) -> None   # borra también sensores, lecturas y alertas
 dividir_sector(usuario_id: int, sector_id: int, orientacion: str) -> tuple[Sector, Sector]   # "vertical" | "horizontal"; (el de antes, el nuevo)
 cambiar_cultivo(usuario_id: int, sector_id: int, cultivo_id: int | None) -> Sector   # None = sin cultivo
 generar_clave_sector(usuario_id: int, sector_id: int) -> str   # clave para el aparato; se muestra una vez y anula la anterior
@@ -121,6 +124,7 @@ ultimas_lecturas(usuario_id: int, parcela_id: int) -> list[EstadoSensor]   # val
 historico(usuario_id: int, sensor_id: int, desde: datetime, hasta: datetime, limite: int = 500) -> list[SensorData]
 listar_cultivos() -> list[CultivoConRangos]
 alertas_pendientes(usuario_id: int) -> list[Alert]
+alertas_pendientes_con_origen(usuario_id: int) -> list[AlertaConOrigen]   # incluye parcela y sector para enlazar al origen
 marcar_alerta_leida(usuario_id: int, alerta_id: int) -> None
 crear_accion(usuario_id: int, parcela_id: int, tipo: str, duracion_min: int | None) -> Action
 ```
@@ -137,7 +141,7 @@ except (ValueError, PermissionError) as error:
 ```
 `EstadoSensor` y `CultivoConRangos` usan los mismos nombres de campo que el JSON de la API. En `historico`, una fecha sin zona horaria se entiende como UTC. Solo el agricultor dueño puede crear, dividir, borrar, marcar alertas o dar órdenes; el técnico solo lee.
 
-**Para el panel de B:** las formas se guardan en inglés (`rectangle`, `square`, `circle`, `polygon`, `drawn`) y el panel muestra su etiqueta («Rectángulo»…). El cultivo es `crop_id` (de `listar_cultivos()`); «Sin cultivo» es `None`. El formulario pide interior o exterior y provincia y municipio: estos últimos permiten consultar la meteorología municipal. La forma «Dibujada» es `drawn` y su contorno se pasa como lista de vértices (`[[7, 7], [50, 7], [50, 50]]`), no como el texto `polygon(...)` de CSS; `validar_contorno` hace las mismas comprobaciones que `construir_contorno` del panel.
+**Para el panel de B:** las formas se guardan en inglés (`rectangle`, `square`, `circle`, `polygon`, `drawn`) y el panel muestra su etiqueta («Rectángulo»…). El cultivo es `crop_id` (de `listar_cultivos()`); «Sin cultivo» es `None`. El formulario pide interior o exterior y provincia y municipio: estos últimos permiten consultar la meteorología municipal. La forma «Dibujada» es `drawn` y su contorno se pasa como lista de vértices (`[[7, 7], [50, 7], [50, 50]]`), no como el texto `polygon(...)` de CSS; `outline` almacena esos mismos vértices en parcelas y sectores dibujados.
 
 ## Datos de ejemplo (`db/seed.py`)
 - 2 usuarios: un agricultor y un técnico (contraseñas de prueba en `.env.example`, guardadas con hash).

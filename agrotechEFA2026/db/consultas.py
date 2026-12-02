@@ -60,6 +60,17 @@ class CultivoConRangos:
     ranges: list[dict] = field(default_factory=list)
 
 
+@dataclass
+class AlertaConOrigen:
+    id: int
+    type: str
+    message: str
+    parcel_id: int
+    parcel_name: str
+    sector_id: int
+    sector_name: str
+
+
 # ---------- Reglas (sin base de datos, fáciles de probar) ----------
 
 def evaluar_estado(valor: Optional[float], minimo: Optional[float], maximo: Optional[float]) -> str:
@@ -220,6 +231,7 @@ def crear_parcela(
     municipio: str,
     provincia: str,
     contorno: Optional[list] = None,
+    crear_sector_inicial: bool = True,
 ) -> Parcel:
     """Crea la parcela con un primer sector que la ocupa entera, como hace el panel.
 
@@ -251,7 +263,14 @@ def crear_parcela(
         )
         s.add(parcela)
         s.flush()  # para tener el id de la parcela
-        s.add(Sector(parcel_id=parcela.id, name="Sector 1", api_key_hash=hash_api_key(generar_api_key())))
+        if crear_sector_inicial:
+            s.add(
+                Sector(
+                    parcel_id=parcela.id,
+                    name="Sector 1",
+                    api_key_hash=hash_api_key(generar_api_key()),
+                )
+            )
         s.commit()
         return parcela
 
@@ -287,6 +306,8 @@ def dividir_sector(usuario_id: int, sector_id: int, orientacion: str) -> tuple[S
         raise ValueError("La división debe ser vertical u horizontal.")
     with sesion() as s:
         sector, parcela = _sector_editable(s, usuario_id, sector_id)
+        if sector.outline is not None:
+            raise ValueError("Redimensiona un sector dibujado definiendo un nuevo contorno.")
         lado = "width_pct" if orientacion == "vertical" else "height_pct"
         mitad = getattr(sector, lado) / 2
         if mitad < LADO_MINIMO_PCT:
@@ -318,6 +339,74 @@ def cambiar_cultivo(usuario_id: int, sector_id: int, cultivo_id: Optional[int]) 
         s.add(sector)
         s.commit()
         return sector
+
+
+def crear_sectores_dibujados(
+    usuario_id: int,
+    parcela_id: int,
+    sectores: list[tuple[str, list[list[float]]]],
+) -> list[Sector]:
+    """Guarda en una transacción los contornos dibujados de una parcela."""
+    if not sectores:
+        raise ValueError("Dibuja al menos un sector antes de guardar.")
+
+    contornos = [
+        (_texto(nombre, "el nombre del sector"), validar_contorno(vertices))
+        for nombre, vertices in sectores
+    ]
+    with sesion() as s:
+        _parcela_editable(s, usuario_id, parcela_id)
+        nuevos = []
+        for nombre, contorno in contornos:
+            xs = [punto[0] for punto in contorno]
+            ys = [punto[1] for punto in contorno]
+            nuevo = Sector(
+                parcel_id=parcela_id,
+                name=nombre,
+                left_pct=min(xs),
+                top_pct=min(ys),
+                width_pct=max(xs) - min(xs),
+                height_pct=max(ys) - min(ys),
+                outline=contorno,
+                api_key_hash=hash_api_key(generar_api_key()),
+            )
+            s.add(nuevo)
+            nuevos.append(nuevo)
+        s.commit()
+        return nuevos
+
+
+def actualizar_contorno_sector(
+    usuario_id: int,
+    sector_id: int,
+    vertices: list[list[float]],
+) -> Sector:
+    """Actualiza el contorno de un sector dibujado sin cambiar sus sensores."""
+    contorno = validar_contorno(vertices)
+    xs = [punto[0] for punto in contorno]
+    ys = [punto[1] for punto in contorno]
+    with sesion() as s:
+        sector, _ = _sector_editable(s, usuario_id, sector_id)
+        sector.left_pct = min(xs)
+        sector.top_pct = min(ys)
+        sector.width_pct = max(xs) - min(xs)
+        sector.height_pct = max(ys) - min(ys)
+        sector.outline = contorno
+        s.add(sector)
+        s.commit()
+        return sector
+
+
+def eliminar_sector(usuario_id: int, sector_id: int) -> None:
+    """Elimina un sector y sus sensores, lecturas y alertas asociadas."""
+    with sesion() as s:
+        sector, _ = _sector_editable(s, usuario_id, sector_id)
+        sensores = select(Sensor.id).where(Sensor.sector_id == sector.id)
+        s.exec(delete(Alert).where(col(Alert.sensor_id).in_(sensores)))
+        s.exec(delete(SensorData).where(col(SensorData.sensor_id).in_(sensores)))
+        s.exec(delete(Sensor).where(col(Sensor.id).in_(sensores)))
+        s.exec(delete(Sector).where(Sector.id == sector.id))
+        s.commit()
 
 
 def generar_clave_sector(usuario_id: int, sector_id: int) -> str:
@@ -450,6 +539,34 @@ def alertas_pendientes(usuario_id: int) -> list[Alert]:
                 .order_by(col(Alert.timestamp).desc())
             ).all()
         )
+
+
+def alertas_pendientes_con_origen(usuario_id: int) -> list[AlertaConOrigen]:
+    """Alertas pendientes con los nombres y rutas de su parcela y sector."""
+    with sesion() as s:
+        _usuario(s, usuario_id)
+        ids = _ids_parcelas_visibles(s, usuario_id)
+        filas = s.exec(
+            select(Alert, Sector, Parcel)
+            .join(Sensor, Alert.sensor_id == Sensor.id)
+            .join(Sector, Sensor.sector_id == Sector.id)
+            .join(Parcel, Sector.parcel_id == Parcel.id)
+            .where(col(Sector.parcel_id).in_(ids), Alert.acknowledged == False)  # noqa: E712
+            .order_by(col(Alert.timestamp).desc())
+        ).all()
+        return [
+            AlertaConOrigen(
+                id=alerta.id,
+                type=alerta.type,
+                message=alerta.message,
+                parcel_id=parcela.id,
+                parcel_name=parcela.name,
+                sector_id=sector.id,
+                sector_name=sector.name,
+            )
+            for alerta, sector, parcela in filas
+            if alerta.id is not None and sector.id is not None and parcela.id is not None
+        ]
 
 
 def marcar_alerta_leida(usuario_id: int, alerta_id: int) -> None:

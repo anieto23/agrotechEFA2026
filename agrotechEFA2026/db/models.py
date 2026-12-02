@@ -105,9 +105,9 @@ class CropRange(SQLModel, table=True):
 
 
 class Sector(SQLModel, table=True):
-    """Zona rectangular de una parcela con un cultivo y, como mucho, un sensor de cada tipo.
+    """Zona de una parcela, rectangular o dibujada, con un cultivo y sus sensores.
 
-    La posición va en % del plano de la parcela (0-100), como la dibuja el panel.
+    La posición y el contorno opcional van en % del plano de la parcela (0-100).
     Sus sensores comparten una clave: la del aparato (p. ej. un ESP32) que mide ese sector.
     """
 
@@ -121,6 +121,7 @@ class Sector(SQLModel, table=True):
     top_pct: float = 0.0
     width_pct: float = 100.0
     height_pct: float = 100.0
+    outline: Optional[list[list[float]]] = Field(default=None, sa_type=JSON)
     api_key_hash: str
     active: bool = True
 

@@ -1,12 +1,16 @@
 import math
+from datetime import datetime, timezone
 
 import pytest
+from sqlmodel import Session
 
+from agrotechEFA2026.db.models import Alert, Sensor, SensorData, Sector
 from agrotechEFA2026.state.dashboard_state import (
     _crear_parcela_dibujada,
     _crear_parcelas_demo,
     _crear_notificaciones_demo,
     _crear_sectores_demo,
+    _cargar_datos_usuario,
     _iconos_cultivo_parcela,
     _agrupar_parcelas_por_ubicacion,
     _analizar_ruta_navegacion,
@@ -97,6 +101,60 @@ def test_pasos_datos_y_superficie_aceptan_datos_validos():
     ) == ""
 
 
+def test_paso_datos_rechaza_tipo_de_parcela_no_valido():
+    assert validar_paso_creacion_parcela(
+        1,
+        "Huerto",
+        "Motril",
+        "Granada",
+        "100",
+        tipo_parcela="Garaje",
+    ) == "Elige interior (invernadero) o exterior (campo)."
+
+
+def test_adaptador_carga_datos_y_alertas_pendientes_desde_la_base(claves, motor):
+    ahora = datetime.now(timezone.utc)
+    with Session(motor) as session:
+        sensor = session.get(Sensor, 3)
+        assert sensor is not None
+        sector = session.get(Sector, sensor.sector_id)
+        assert sector is not None
+        session.add(SensorData(sensor_id=sensor.id, timestamp=ahora, value=30))
+        alerta = Alert(
+            sensor_id=sensor.id,
+            timestamp=ahora,
+            type="HIGH",
+            message="Humedad fuera del umbral",
+        )
+        session.add(alerta)
+        session.commit()
+        sector_id = str(sector.id)
+        parcela_id = str(sector.parcel_id)
+        alerta_id = str(alerta.id)
+
+    parcelas, sectores, cultivos, notificaciones = _cargar_datos_usuario(1)
+
+    assert len(parcelas) == 3
+    assert {cultivo["name"] for cultivo in cultivos} == {
+        "Tomate",
+        "Aguacate",
+        "Mango",
+        "Chirimoya",
+    }
+    sector_cargado = next(sector for sector in sectores if sector["id"] == sector_id)
+    assert sector_cargado["soil_moisture"] == "30"
+    assert sector_cargado["alert_severity"] == "danger"
+    assert sector_cargado["alert_message"] == "Humedad fuera del umbral"
+
+    alerta_cargada = next(
+        alerta for alerta in notificaciones if alerta["id"] == alerta_id
+    )
+    assert alerta_cargada["url"] == (
+        f"/parcelas/{parcela_id}/sectores/{sector_id}"
+    )
+    assert alerta_cargada["message"] == "Humedad fuera del umbral"
+
+
 def test_paso_contorno_exige_un_poligono_valido():
     assert validar_paso_creacion_parcela(
         3, "Huerto", "Motril", "Granada", "100"
@@ -177,7 +235,7 @@ def test_parcelas_de_ejemplo_tienen_todas_un_contorno_dibujado():
     assert all(parcela["shape"] == "dibujada" for parcela in parcelas)
     assert all(parcela["shape_label"] == "Dibujada" for parcela in parcelas)
     assert all(parcela["outline"].startswith("polygon(") for parcela in parcelas)
-    assert [parcela["demo_alert"] for parcela in parcelas] == [
+    assert [parcela["alert_severity"] for parcela in parcelas] == [
         "warning",
         "danger",
         "",
@@ -242,7 +300,7 @@ def test_nueva_parcela_se_crea_siempre_con_forma_dibujada_y_contorno():
     assert parcela["shape"] == "dibujada"
     assert parcela["shape_label"] == "Dibujada"
     assert (parcela["municipality"], parcela["province"]) == ("Motril", "Granada")
-    assert parcela["demo_alert"] == ""
+    assert parcela["alert_severity"] == ""
     assert parcela["outline"] == (
         "polygon(7% 7%, 50% 7%, 50% 50%, 7% 50%)"
     )
@@ -363,9 +421,9 @@ def test_sectores_afectados_muestran_los_estados_de_aviso_de_ejemplo():
     sectores = _crear_sectores_demo()
 
     assert {
-        sector["id"]: sector["demo_alert"]
+        sector["id"]: sector["alert_severity"]
         for sector in sectores
-        if sector["demo_alert"]
+        if sector["alert_severity"]
     } == {"1": "warning", "5": "danger"}
 
 
@@ -398,7 +456,7 @@ def test_notificaciones_ignoran_estados_sin_nivel_y_fuentes_inexistentes():
                 "id": "2",
                 "parcel_id": "2",
                 "name": "Sector 1",
-                "demo_alert": "danger",
+                "alert_severity": "danger",
             },
         ],
     ) == []
