@@ -3,8 +3,8 @@ import reflex as rx
 from ..components import colors
 from ..components.parcel_map import contorno_parcela_svg, parcela_map
 from ..components.sensor_card import sensor_card
+from ..state.auth_state import AuthState
 from ..state.dashboard_state import (
-    CULTIVOS,
     ICONOS_CULTIVO_POR_PARCELA,
     OPCION_DIVIDIR_SECTORES,
     OPCION_SECTOR_UNICO,
@@ -201,10 +201,23 @@ def cabecera() -> rx.Component:
             ),
             spacing="4",
             align="center",
-            width="75%",
+            width={"initial": "60%", "sm": "75%"},
         ),
         rx.box(
-            campana_notificaciones(),
+            rx.hstack(
+                campana_notificaciones(),
+                rx.button(
+                    rx.icon(tag="log-out", size=18),
+                    on_click=AuthState.cerrar_sesion,
+                    aria_label="Cerrar sesión",
+                    title="Cerrar sesión",
+                    color_scheme="gray",
+                    variant="soft",
+                    size="2",
+                ),
+                align="center",
+                spacing="1",
+            ),
             position="absolute",
             top="12px",
             right="12px",
@@ -357,33 +370,37 @@ def tarjeta_parcela(parcela: dict[str, rx.Var]) -> rx.Component:
                     variant="soft",
                 ),
                 rx.cond(
-                    parcela["demo_alert"] == "warning",
+                    parcela["alert_severity"] == "warning",
                     rx.badge(
                         rx.icon(tag="triangle-alert", size=16),
-                        rx.text("Aviso de ejemplo"),
+                        rx.text("Aviso activo"),
                         color_scheme="orange",
                     ),
                     rx.cond(
-                        parcela["demo_alert"] == "danger",
+                        parcela["alert_severity"] == "danger",
                         rx.badge(
                             rx.icon(tag="octagon-alert", size=16),
-                            rx.text("Peligro de ejemplo"),
+                            rx.text("Alerta activa"),
                             color_scheme="red",
                         ),
                         rx.fragment(),
                     ),
                 ),
                 rx.spacer(),
-                rx.button(
-                    rx.icon(tag="trash-2", size=16, color="var(--red-9)"),
-                    on_click=DashboardState.solicitar_eliminacion_parcela(
-                        parcela["id"]
+                rx.cond(
+                    AuthState.puede_editar,
+                    rx.button(
+                        rx.icon(tag="trash-2", size=16, color="var(--red-9)"),
+                        on_click=DashboardState.solicitar_eliminacion_parcela(
+                            parcela["id"]
+                        ),
+                        variant="ghost",
+                        color_scheme="red",
+                        size="2",
+                        padding="1",
+                        aria_label=f"Eliminar parcela {parcela['name']}",
                     ),
-                    variant="ghost",
-                    color_scheme="red",
-                    size="2",
-                    padding="1",
-                    aria_label=f"Eliminar parcela {parcela['name']}",
+                    rx.fragment(),
                 ),
                 width="100%",
                 align="center",
@@ -396,6 +413,15 @@ def tarjeta_parcela(parcela: dict[str, rx.Var]) -> rx.Component:
                     " m²",
                     color=colors.MUTED_TEXT,
                     size="3",
+                ),
+                rx.text(
+                    rx.cond(
+                        parcela["kind"] == "indoor",
+                        "Interior · invernadero",
+                        "Exterior · campo",
+                    ),
+                    color=colors.MUTED_TEXT,
+                    size="2",
                 ),
                 align="center",
                 spacing="2",
@@ -414,7 +440,8 @@ def tarjeta_parcela(parcela: dict[str, rx.Var]) -> rx.Component:
                 size="3",
             ),
             rx.cond(
-                DashboardState.parcela_id_pendiente_eliminar == parcela["id"],
+                AuthState.puede_editar
+                & (DashboardState.parcela_id_pendiente_eliminar == parcela["id"]),
                 rx.vstack(
                     rx.text(
                         "¿Eliminar esta parcela y todos sus sectores?",
@@ -678,7 +705,7 @@ def formulario_parcela() -> rx.Component:
                 DashboardState.paso_creacion_parcela == 1,
                 rx.text(
                     "Te guiaremos en cuatro pasos; puedes volver atrás sin perder datos. "
-                    "En esta maqueta, los cambios solo duran esta sesión de demostración.",
+                    "La parcela se guardará en tu cuenta.",
                     color=colors.TEXT,
                     size="2",
                 ),
@@ -717,6 +744,14 @@ def formulario_parcela() -> rx.Component:
                         rx.heading("Datos y ubicación", size="3", color=colors.TEXT),
                         align="center",
                         spacing="2",
+                    ),
+                    rx.text("Tipo de parcela", color=colors.TEXT, size="2"),
+                    rx.select(
+                        ["Interior (invernadero)", "Exterior (campo)"],
+                        value=DashboardState.tipo_parcela_nueva,
+                        on_change=DashboardState.actualizar_tipo_parcela,
+                        width="100%",
+                        aria_label="Tipo de parcela",
                     ),
                     rx.input(
                         placeholder="Nombre de la parcela",
@@ -1432,6 +1467,15 @@ def detalle_parcela() -> rx.Component:
                         size="2",
                     ),
                     rx.text(
+                        rx.cond(
+                            DashboardState.parcela_seleccionada["kind"] == "indoor",
+                            "Interior · invernadero",
+                            "Exterior · campo",
+                        ),
+                        color=colors.TEXT,
+                        size="2",
+                    ),
+                    rx.text(
                         DashboardState.parcela_seleccionada["municipality"],
                         ", ",
                         DashboardState.parcela_seleccionada["province"],
@@ -1492,12 +1536,16 @@ def detalle_parcela() -> rx.Component:
                 width="100%",
             ),
             rx.vstack(
-                rx.button(
-                    rx.icon(tag="shapes", size=16),
-                    "Añadir sectores",
-                    on_click=DashboardState.iniciar_dibujo_sectores,
-                    color_scheme="green",
-                    variant="soft",
+                rx.cond(
+                    AuthState.puede_editar,
+                    rx.button(
+                        rx.icon(tag="shapes", size=16),
+                        "Añadir sectores",
+                        on_click=DashboardState.iniciar_dibujo_sectores,
+                        color_scheme="green",
+                        variant="soft",
+                    ),
+                    rx.fragment(),
                 ),
                 parcela_map(),
                 rx.text(
@@ -1619,18 +1667,18 @@ def detalle_sector() -> rx.Component:
                     align="center",
                 ),
                 rx.cond(
-                    DashboardState.sector_seleccionado["demo_alert"] == "danger",
+                    DashboardState.sector_seleccionado["alert_severity"] == "danger",
                     rx.callout(
-                        "Peligro de ejemplo en este sector. Revisa sus mediciones.",
+                        DashboardState.sector_seleccionado["alert_message"],
                         icon="octagon_alert",
                         color_scheme="red",
                         width="100%",
                     ),
                     rx.cond(
-                        DashboardState.sector_seleccionado["demo_alert"]
+                        DashboardState.sector_seleccionado["alert_severity"]
                         == "warning",
                         rx.callout(
-                            "Aviso de ejemplo en este sector. Revisa sus mediciones.",
+                            DashboardState.sector_seleccionado["alert_message"],
                             icon="triangle_alert",
                             color_scheme="orange",
                             width="100%",
@@ -1639,36 +1687,55 @@ def detalle_sector() -> rx.Component:
                     ),
                 ),
                 rx.text("Cultivo del sector", color=colors.TEXT, size="2"),
-                rx.select(
-                    list(CULTIVOS),
-                    value=DashboardState.sector_seleccionado["crop"],
-                    on_change=DashboardState.cambiar_cultivo,
-                    width="100%",
-                    aria_label="Cultivo del sector",
-                ),
-                rx.button(
-                    rx.icon(tag="maximize-2", size=16),
-                    "Redimensionar sector",
-                    on_click=DashboardState.iniciar_redimension_sector,
-                    variant="soft",
-                ),
-                rx.button(
-                    rx.icon(tag="trash-2", size=16),
-                    "Eliminar sector",
-                    on_click=DashboardState.solicitar_eliminacion_sector(
-                        DashboardState.sector_seleccionado["id"]
+                rx.cond(
+                    AuthState.puede_editar,
+                    rx.select(
+                        DashboardState.opciones_cultivo,
+                        value=DashboardState.sector_seleccionado["crop"],
+                        on_change=DashboardState.cambiar_cultivo,
+                        width="100%",
+                        aria_label="Cultivo del sector",
                     ),
-                    color_scheme="red",
-                    variant="soft",
+                    rx.text(
+                        DashboardState.sector_seleccionado["crop"],
+                        color=colors.TEXT,
+                        size="2",
+                    ),
                 ),
                 rx.cond(
-                    DashboardState.sector_id_pendiente_eliminar
-                    == DashboardState.sector_seleccionado["id"],
+                    AuthState.puede_editar,
+                    rx.button(
+                        rx.icon(tag="maximize-2", size=16),
+                        "Redimensionar sector",
+                        on_click=DashboardState.iniciar_redimension_sector,
+                        variant="soft",
+                    ),
+                    rx.fragment(),
+                ),
+                rx.cond(
+                    AuthState.puede_editar,
+                    rx.button(
+                        rx.icon(tag="trash-2", size=16),
+                        "Eliminar sector",
+                        on_click=DashboardState.solicitar_eliminacion_sector(
+                            DashboardState.sector_seleccionado["id"]
+                        ),
+                        color_scheme="red",
+                        variant="soft",
+                    ),
+                    rx.fragment(),
+                ),
+                rx.cond(
+                    AuthState.puede_editar
+                    & (
+                        DashboardState.sector_id_pendiente_eliminar
+                        == DashboardState.sector_seleccionado["id"]
+                    ),
                     rx.callout(
                         rx.vstack(
                             rx.text(
                                 "¿Eliminar este sector y sus sensores y lecturas "
-                                "de ejemplo? La acción solo afecta a esta maqueta.",
+                                "asociados? Esta acción no se puede deshacer.",
                                 color=colors.TEXT,
                                 size="2",
                             ),
@@ -1734,8 +1801,10 @@ def detalle_sector() -> rx.Component:
             align="start",
             width="100%",
         ),
-        rx.card(
-            rx.vstack(
+        rx.cond(
+            AuthState.puede_editar,
+            rx.card(
+                rx.vstack(
                 rx.hstack(
                     rx.icon(tag="radio", size=19, color=colors.ACCENT_WATER),
                     rx.heading("Añadir sensor", size="4", color=colors.TEXT),
@@ -1772,11 +1841,13 @@ def detalle_sector() -> rx.Component:
                 spacing="3",
                 align="start",
                 width="100%",
+                ),
+                width="100%",
+                background=colors.SURFACE,
+                border=f"1px solid {colors.BORDER}",
+                border_radius="22px",
             ),
-            width="100%",
-            background=colors.SURFACE,
-            border=f"1px solid {colors.BORDER}",
-            border_radius="22px",
+            rx.fragment(),
         ),
         spacing="5",
         width="100%",
@@ -1926,85 +1997,128 @@ def bienvenida_panel() -> rx.Component:
 
 
 def dashboard() -> rx.Component:
-    """Página de parcelas, sectores y mediciones de demostración."""
+    """Página de parcelas, sectores y mediciones de la cuenta."""
 
-    return rx.box(
-        rx.vstack(
-            cabecera(),
-            rx.box(height="1px", width="100%", background=colors.BORDER),
-            rx.cond(
-                DashboardState.parcela_id_seleccionada == "",
+    return rx.cond(
+        AuthState.autenticado,
+        rx.box(
+            rx.vstack(
+                cabecera(),
+                rx.box(height="1px", width="100%", background=colors.BORDER),
                 rx.cond(
-                    DashboardState.creando_parcela,
-                    pantalla_creacion_parcela(),
-                    rx.vstack(
-                        bienvenida_panel(),
-                        rx.hstack(
-                            rx.vstack(
-                                rx.heading("Tus parcelas", size="6", color=colors.TEXT),
-                                rx.text(
-                                    "Abre un espacio de cultivo para ver su plano y sus lecturas.",
-                                    color=colors.MUTED_TEXT,
-                                    size="2",
-                                ),
-                                spacing="1",
-                                align="start",
-                            ),
-                            rx.spacer(),
-                            rx.button(
-                                rx.icon(tag="plus", size=18),
-                                "Añadir parcela",
-                                on_click=DashboardState.abrir_creacion_parcela,
-                                color_scheme="green",
-                                size="3",
-                            ),
-                            width="100%",
-                            align="center",
-                            wrap="wrap",
-                        ),
-                        rx.cond(
-                            DashboardState.parcelas.length() > 0,
-                            rx.grid(
-                                rx.foreach(
-                                    DashboardState.parcelas_con_iconos_cultivo,
-                                    tarjeta_parcela,
-                                ),
-                                columns={"initial": "1", "sm": "2", "lg": "3"},
-                                spacing="4",
-                                width="100%",
-                            ),
-                            rx.callout(
-                                "Todavía no hay parcelas. Pulsa «Añadir parcela» para crear una.",
-                                icon="sprout",
-                                color_scheme="green",
-                                width="100%",
-                            ),
-                        ),
-                        spacing="4",
-                        align="start",
+                    DashboardState.datos_cargando,
+                    rx.callout(
+                        "Cargando los datos de tu cuenta…",
+                        icon="clock",
+                        color_scheme="green",
                         width="100%",
                     ),
-                ),
-                rx.cond(
-                    DashboardState.modo_dibujo_sectores,
-                    pantalla_dibujo_sectores(),
                     rx.cond(
-                        DashboardState.sector_abierto,
-                        detalle_sector(),
-                        detalle_parcela(),
+                        DashboardState.error_datos != "",
+                        rx.callout(
+                            rx.vstack(
+                                rx.text(DashboardState.error_datos),
+                                rx.button(
+                                    "Reintentar",
+                                    on_click=DashboardState.recargar_datos,
+                                    variant="soft",
+                                ),
+                                spacing="2",
+                                align="start",
+                            ),
+                            icon="triangle_alert",
+                            color_scheme="red",
+                            width="100%",
+                        ),
+                        rx.cond(
+                            DashboardState.parcela_id_seleccionada == "",
+                            rx.cond(
+                                DashboardState.creando_parcela,
+                                pantalla_creacion_parcela(),
+                                rx.vstack(
+                                    bienvenida_panel(),
+                                    rx.hstack(
+                                        rx.vstack(
+                                            rx.heading(
+                                                "Tus parcelas",
+                                                size="6",
+                                                color=colors.TEXT,
+                                            ),
+                                            rx.text(
+                                                "Abre un espacio de cultivo para ver su plano y sus lecturas.",
+                                                color=colors.MUTED_TEXT,
+                                                size="2",
+                                            ),
+                                            spacing="1",
+                                            align="start",
+                                        ),
+                                        rx.spacer(),
+                                        rx.cond(
+                                            AuthState.puede_editar,
+                                            rx.button(
+                                                rx.icon(tag="plus", size=18),
+                                                "Añadir parcela",
+                                                on_click=DashboardState.abrir_creacion_parcela,
+                                                color_scheme="green",
+                                                size="3",
+                                            ),
+                                            rx.fragment(),
+                                        ),
+                                        width="100%",
+                                        align="center",
+                                        wrap="wrap",
+                                    ),
+                                    rx.cond(
+                                        DashboardState.parcelas.length() > 0,
+                                        rx.grid(
+                                            rx.foreach(
+                                                DashboardState.parcelas_con_iconos_cultivo,
+                                                tarjeta_parcela,
+                                            ),
+                                            columns={"initial": "1", "sm": "2", "lg": "3"},
+                                            spacing="4",
+                                            width="100%",
+                                        ),
+                                        rx.callout(
+                                            rx.cond(
+                                                AuthState.puede_editar,
+                                                "Todavía no hay parcelas. Pulsa «Añadir parcela» para crear una.",
+                                                "Todavía no tienes parcelas compartidas.",
+                                            ),
+                                            icon="sprout",
+                                            color_scheme="green",
+                                            width="100%",
+                                        ),
+                                    ),
+                                    spacing="4",
+                                    align="start",
+                                    width="100%",
+                                ),
+                            ),
+                            rx.cond(
+                                DashboardState.modo_dibujo_sectores,
+                                pantalla_dibujo_sectores(),
+                                rx.cond(
+                                    DashboardState.sector_abierto,
+                                    detalle_sector(),
+                                    detalle_parcela(),
+                                ),
+                            ),
+                        ),
                     ),
                 ),
+                spacing="6",
+                width="100%",
+                max_width="1200px",
+                align="start",
             ),
-            spacing="6",
+            min_height="100vh",
             width="100%",
-            max_width="1200px",
-            align="start",
+            style={"padding": "20px"},
+            background=(
+                "radial-gradient(ellipse at 16% 0%, #183522 0%, "
+                f"{colors.DASHBOARD_BACKGROUND} 46%, #07110B 100%)"
+            ),
         ),
-        min_height="100vh",
-        width="100%",
-        style={"padding": "20px"},
-        background=(
-            "radial-gradient(ellipse at 16% 0%, #183522 0%, "
-            f"{colors.DASHBOARD_BACKGROUND} 46%, #07110B 100%)"
-        ),
+        rx.fragment(),
     )

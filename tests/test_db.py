@@ -5,6 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, SQLModel, select
 
 from agrotechEFA2026.db import seed
+from agrotechEFA2026.db.cargar_rangos_demo import cargar_rangos_demo
 from agrotechEFA2026.db.models import (
     ACCIONES_POR_TIPO,
     TIPOS_MEDIDA,
@@ -61,8 +62,50 @@ def test_seed_crea_lo_del_contrato(s, claves):
         for parcela in s.exec(select(Parcel))
     } == {("Motril", "Granada")}
     assert {c.name for c in s.exec(select(Crop))} == set(seed.CULTIVOS_DEMO)
-    # No hay óptimos inventados: se rellenan cuando haya fuentes
+    # El seed no instala el dataset adicional de rangos demostrativos.
     assert s.exec(select(CropRange)).all() == []
+
+
+def test_carga_rangos_demo_es_idempotente_y_no_pisa_datos(s, claves):
+    tomate = next(c for c in s.exec(select(Crop)) if c.name == "tomate")
+    rango_existente = CropRange(
+        crop_id=tomate.id,
+        type="temperature",
+        optimal_min=17,
+        optimal_max=29,
+        source="configuración existente",
+    )
+    s.add(rango_existente)
+    s.commit()
+
+    assert cargar_rangos_demo(s) == (97, 399)
+    s.commit()
+    assert len(s.exec(select(Crop)).all()) == 101
+    assert len(s.exec(select(CropRange)).all()) == 400
+
+    rango_guardado = s.exec(
+        select(CropRange).where(
+            CropRange.crop_id == tomate.id,
+            CropRange.type == "temperature",
+        )
+    ).one()
+    assert (rango_guardado.optimal_min, rango_guardado.optimal_max, rango_guardado.source) == (
+        17,
+        29,
+        "configuración existente",
+    )
+    humedad_suelo = s.exec(
+        select(CropRange).where(
+            CropRange.crop_id == tomate.id,
+            CropRange.type == "soil_moisture",
+        )
+    ).one()
+    assert "DEMO, NO CONTRASTADO" in humedad_suelo.source
+    assert "% CC" in humedad_suelo.source
+
+    assert cargar_rangos_demo(s) == (0, 0)
+    s.commit()
+    assert len(s.exec(select(CropRange)).all()) == 400
 
 
 def test_seed_no_guarda_secretos_en_claro(s, claves):

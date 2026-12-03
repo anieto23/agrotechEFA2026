@@ -19,10 +19,10 @@ def sector_cell(sector: dict[str, rx.Var]) -> rx.Component:
                 border="0",
                 border_radius="0",
                 background=rx.cond(
-                    sector["demo_alert"] == "danger",
+                    sector["alert_severity"] == "danger",
                     "#623C2D",
                     rx.cond(
-                        sector["demo_alert"] == "warning",
+                        sector["alert_severity"] == "warning",
                         "#62542F",
                         "#31563A",
                     ),
@@ -65,17 +65,17 @@ def sector_cell(sector: dict[str, rx.Var]) -> rx.Component:
             rx.text(sector["crop_icon"], size="5"),
             rx.text(sector["crop"], size="1"),
             rx.cond(
-                sector["demo_alert"] == "warning",
+                sector["alert_severity"] == "warning",
                 rx.badge(
                     rx.icon(tag="triangle-alert", size=14),
-                    rx.text("Aviso de ejemplo", size="1"),
+                    rx.text("Aviso activo", size="1"),
                     color_scheme="orange",
                 ),
                 rx.cond(
-                    sector["demo_alert"] == "danger",
+                    sector["alert_severity"] == "danger",
                     rx.badge(
                         rx.icon(tag="octagon-alert", size=14),
-                        rx.text("Peligro de ejemplo", size="1"),
+                        rx.text("Alerta activa", size="1"),
                         color_scheme="red",
                     ),
                     rx.fragment(),

@@ -93,6 +93,84 @@ def test_crear_parcela_con_su_primer_sector(motor):
     assert sector.crop_id is None  # «sin cultivo» hasta que se elija
 
 
+def test_crear_parcela_puede_esperar_a_que_se_dibujen_sus_sectores(motor):
+    parcela = c.crear_parcela(
+        AGRICULTOR,
+        "Huerto dividido",
+        "outdoor",
+        500,
+        "drawn",
+        municipio="Motril",
+        provincia="Granada",
+        contorno=[[5, 5], [95, 5], [95, 95], [5, 95]],
+        crear_sector_inicial=False,
+    )
+
+    assert c.listar_sectores(AGRICULTOR, parcela.id) == []
+
+
+def test_persistir_y_actualizar_contornos_dibujados_de_sectores(motor):
+    parcela = c.crear_parcela(
+        AGRICULTOR,
+        "Huerto dividido",
+        "outdoor",
+        500,
+        "drawn",
+        municipio="Motril",
+        provincia="Granada",
+        contorno=[[5, 5], [95, 5], [95, 95], [5, 95]],
+        crear_sector_inicial=False,
+    )
+    contorno = [[10, 10], [50, 10], [50, 60], [10, 60]]
+    [sector] = c.crear_sectores_dibujados(
+        AGRICULTOR,
+        parcela.id,
+        [("Sector 1", contorno)],
+    )
+
+    assert sector.outline == contorno
+    assert (sector.left_pct, sector.top_pct, sector.width_pct, sector.height_pct) == (
+        10,
+        10,
+        40,
+        50,
+    )
+
+    actualizado = c.actualizar_contorno_sector(
+        AGRICULTOR,
+        sector.id,
+        [[15, 15], [55, 15], [55, 65], [15, 65]],
+    )
+    assert actualizado.outline == [[15, 15], [55, 15], [55, 65], [15, 65]]
+
+    with pytest.raises(ValueError, match="cruzarse"):
+        c.actualizar_contorno_sector(
+            AGRICULTOR,
+            sector.id,
+            [[10, 10], [50, 50], [10, 50], [40, 10]],
+        )
+
+
+def test_eliminar_sector_borra_sensores_lecturas_y_alertas(motor):
+    sector_id = _sector_nuevo()
+    sensor = c.crear_sensor(AGRICULTOR, sector_id, "temperature")
+    _guardar(
+        motor,
+        SensorData(sensor_id=sensor.id, timestamp=AHORA, value=20),
+        Alert(sensor_id=sensor.id, type="LOW", message="Temperatura baja"),
+    )
+
+    with pytest.raises(PermissionError):
+        c.eliminar_sector(TECNICO, sector_id)
+
+    c.eliminar_sector(AGRICULTOR, sector_id)
+    with Session(motor) as s:
+        assert s.get(Sector, sector_id) is None
+        assert s.exec(select(Sensor).where(Sensor.sector_id == sector_id)).all() == []
+        assert s.exec(select(SensorData).where(SensorData.sensor_id == sensor.id)).all() == []
+        assert s.exec(select(Alert).where(Alert.sensor_id == sensor.id)).all() == []
+
+
 @pytest.mark.parametrize(
     "nombre, tipo, area, forma",
     [
@@ -276,10 +354,18 @@ def test_ultimas_lecturas_compara_con_umbral_y_optimo(motor):
         SensorData(sensor_id=1, timestamp=AHORA, value=35),  # temperatura
         # Óptimo de prueba para el tomate del invernadero; no es un dato agronómico
         CropRange(crop_id=_cultivo(motor, "tomate"), type="temperature", optimal_min=15, optimal_max=30, source="test"),
+        # El % CC del dataset demo no se debe comparar con la escala del sensor de suelo.
+        CropRange(
+            crop_id=_cultivo(motor, "tomate"),
+            type="soil_moisture",
+            optimal_min=55,
+            optimal_max=80,
+            source="DEMO, NO CONTRASTADO; % CC",
+        ),
     )
     estados = {e.sensor_id: e for e in c.ultimas_lecturas(AGRICULTOR, INVERNADERO)}
     suelo = estados[SUELO_INVERNADERO]
-    assert (suelo.value, suelo.optimal_min, suelo.status) == (31.5, 40, "low")
+    assert (suelo.value, suelo.optimal_min, suelo.optimal_max, suelo.status) == (31.5, 40, None, "low")
     temperatura = estados[1]
     assert (temperatura.optimal_max, temperatura.status) == (30, "high")
 
@@ -323,6 +409,20 @@ def test_alertas_pendientes_y_marcar_leida(motor):
     c.marcar_alerta_leida(AGRICULTOR, 1)
     assert [a.message for a in c.alertas_pendientes(AGRICULTOR)] == ["Calor"]
     assert c.alertas_pendientes(_otro_agricultor(motor)) == []
+
+
+def test_alertas_pendientes_incluyen_su_parcela_y_sector(motor):
+    _guardar(
+        motor,
+        Alert(sensor_id=SUELO_INVERNADERO, type="LOW", message="Suelo seco", timestamp=AHORA),
+    )
+
+    [alerta] = c.alertas_pendientes_con_origen(AGRICULTOR)
+
+    assert alerta.message == "Suelo seco"
+    assert (alerta.parcel_id, alerta.parcel_name) == (INVERNADERO, "Invernadero tomates")
+    assert (alerta.sector_id, alerta.sector_name) == (1, "Sector 1")
+    assert c.alertas_pendientes_con_origen(_otro_agricultor(motor)) == []
 
 
 # ---------- Acciones ----------

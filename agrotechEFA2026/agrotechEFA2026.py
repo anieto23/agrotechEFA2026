@@ -3,12 +3,20 @@ import reflex as rx
 from .api import api
 from .db.migrar import actualizar_bd
 from .pages.dashboard import dashboard
+from .pages.login import pagina_login
+from .state.auth_state import AuthState
 from .state.dashboard_state import DashboardState
 
 # Aplica las migraciones que falten (la primera vez crea agrotech.db); no borra datos
 actualizar_bd()
 
 app = rx.App(api_transformer=api)
+app.add_page(
+    pagina_login,
+    route="/login",
+    title="Agrotech | Iniciar sesión",
+    on_load=AuthState.comprobar_sesion,
+)
 for ruta in (
     "/redimensionar-sector/[parcela_id]/[sector_id]",
     "/parcelas/[parcela_id]/sectores/[sector_id]",

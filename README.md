@@ -51,6 +51,13 @@ Muestra las contraseñas de `agricultor` y `tecnico` si no están en `AGROTECH_P
 `AGROTECH_PASS_TECHNICIAN`, y guarda las claves de los aparatos en `claves_demo.json` para
 el simulador (`--claves claves_demo.json`).
 
+## Acceso de usuarios
+
+La aplicación abre `/login` cuando no hay una sesión iniciada. Desde esa página se puede
+iniciar sesión o registrar una cuenta nueva; los registros se crean con el rol de agricultor
+y las contraseñas se guardan con hash. Para empezar, también se pueden usar las cuentas de
+ejemplo creadas por `db.seed`.
+
 Cada parcela se divide en **sectores** (zonas con su cultivo y como mucho un sensor de cada
 tipo). Si se dibuja a mano, guarda también su contorno.
 
@@ -97,25 +104,24 @@ En Windows usa `127.0.0.1` y no `localhost`: con `localhost` cada envío tarda u
 ## Panel de control
 
 La aplicación registra la página principal desde `agrotechEFA2026/agrotechEFA2026.py`.
-El panel en `agrotechEFA2026/pages/dashboard.py` permite probar la navegación entre
-parcelas, sectores y mediciones. La maqueta permite crear parcelas indicando nombre,
-municipio, provincia y superficie, y dibujando el contorno con vértices en una cuadrícula.
-Se pueden deshacer y borrar puntos,
-y cerrar el contorno; no se admiten lados cruzados. También permite eliminar parcelas
-con confirmación, dibujar sectores poligonales sin solapes, asignar cultivos y añadir
-sensores. Al eliminar una parcela también se eliminan sus sectores de muestra. Las medias
-ignoran sectores que todavía no tienen lectura para esa magnitud. La maqueta incluye la
-medición de pH del suelo; sus lecturas son simuladas y no se presentan como valores óptimos
-para ningún cultivo.
+El panel en `agrotechEFA2026/pages/dashboard.py` carga desde la base las parcelas visibles
+para la cuenta, sus sectores, cultivos, últimas lecturas y alertas pendientes. Los cambios
+de parcelas, sectores, cultivos y sensores se guardan en la base seleccionada por
+`AGROTECH_DB_URL` (SQLite local por defecto; PostgreSQL/Supabase si se configura).
+El agricultor puede crear parcelas de interior o exterior, dibujar contornos y sectores,
+asignar cultivos y gestionar sensores; el técnico puede consultar los datos compartidos.
+Al eliminar una parcela o sector también se eliminan sus datos dependientes.
 
-Esta parte aún usa datos de ejemplo en memoria: los cambios no se guardan al cerrar la
-sesión. Al abrir una parcela se consulta el tiempo actual para su municipio mediante
-Open-Meteo; el widget muestra temperatura, sensación térmica, humedad, precipitación y
-viento, e incluye la atribución CC BY 4.0. El acceso gratuito de Open-Meteo es para uso no
-comercial. La base de datos ya guarda formas, contornos dibujados, ubicación y sectores (ver
-[`docs/contrato.md`](docs/contrato.md)); falta conectar la maqueta a esas funciones. El contorno dibujado
-se guarda como proporciones de la cuadrícula, no representa coordenadas reales ni está a
-escala. En la maqueta se puede reemplazar la distribución de sectores dibujando sus
-contornos: se permiten huecos, se rechazan solapes y se valida que queden dentro de la
-parcela. La distribución dibujada es temporal; el modelo persistente todavía representa
-los sectores con límites rectangulares.
+Los contornos dibujados de parcelas y sectores se guardan como vértices JSON normalizados
+en la cuadrícula 0–100; no representan coordenadas geográficas ni distancias reales. Los
+sectores con `outline` vacío siguen usando límites rectangulares. Las medias ignoran
+sectores sin lectura para esa magnitud. Los valores óptimos se muestran solo si existen en
+la tabla de cultivos y rangos; no se inventan umbrales.
+
+Al abrir una parcela se consulta el tiempo actual para su municipio mediante Open-Meteo;
+el widget muestra temperatura, sensación térmica, humedad, precipitación y viento, e
+incluye la atribución CC BY 4.0. El acceso gratuito de Open-Meteo es para uso no comercial.
+La migración `0004` añade el contorno opcional de los sectores sin alterar los sectores
+rectangulares existentes. La aplicación aplica las migraciones pendientes al arrancar;
+antes de arrancar contra una base Supabase compartida, avisa al equipo porque se actualizará
+su esquema.

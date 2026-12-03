@@ -1,0 +1,2407 @@
+{
+  "status": "DEMO, NO CONTRASTADO",
+  "source": "docs/Base de Datos de los 100 Cultivos Más Plantados.md.pdf",
+  "soil_moisture_note": "Los valores del PDF son % CC; no equivalen a la escala del sensor actual.",
+  "crops": [
+    {
+      "id": 1,
+      "name": "Maíz",
+      "scientific_name": "Zea mays",
+      "category": "Cereales",
+      "ranges": {
+        "ph": {
+          "min": 5.8,
+          "max": 7.0
+        },
+        "temperature": {
+          "min": 20.0,
+          "max": 30.0
+        },
+        "air_humidity": {
+          "min": 50.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 55.0,
+          "max": 80.0
+        }
+      }
+    },
+    {
+      "id": 2,
+      "name": "Trigo",
+      "scientific_name": "Triticum aestivum",
+      "category": "Cereales",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 7.5
+        },
+        "temperature": {
+          "min": 15.0,
+          "max": 24.0
+        },
+        "air_humidity": {
+          "min": 40.0,
+          "max": 65.0
+        },
+        "soil_moisture": {
+          "min": 45.0,
+          "max": 75.0
+        }
+      }
+    },
+    {
+      "id": 3,
+      "name": "Arroz",
+      "scientific_name": "Oryza sativa",
+      "category": "Cereales",
+      "ranges": {
+        "ph": {
+          "min": 5.5,
+          "max": 6.5
+        },
+        "temperature": {
+          "min": 22.0,
+          "max": 32.0
+        },
+        "air_humidity": {
+          "min": 70.0,
+          "max": 90.0
+        },
+        "soil_moisture": {
+          "min": 85.0,
+          "max": 100.0
+        }
+      }
+    },
+    {
+      "id": 4,
+      "name": "Cebada",
+      "scientific_name": "Hordeum vulgare",
+      "category": "Cereales",
+      "ranges": {
+        "ph": {
+          "min": 6.5,
+          "max": 7.8
+        },
+        "temperature": {
+          "min": 12.0,
+          "max": 22.0
+        },
+        "air_humidity": {
+          "min": 40.0,
+          "max": 60.0
+        },
+        "soil_moisture": {
+          "min": 45.0,
+          "max": 70.0
+        }
+      }
+    },
+    {
+      "id": 5,
+      "name": "Sorgo",
+      "scientific_name": "Sorghum bicolor",
+      "category": "Cereales",
+      "ranges": {
+        "ph": {
+          "min": 5.8,
+          "max": 7.5
+        },
+        "temperature": {
+          "min": 25.0,
+          "max": 32.0
+        },
+        "air_humidity": {
+          "min": 40.0,
+          "max": 65.0
+        },
+        "soil_moisture": {
+          "min": 40.0,
+          "max": 70.0
+        }
+      }
+    },
+    {
+      "id": 6,
+      "name": "Mijo perla",
+      "scientific_name": "Pennisetum glaucum",
+      "category": "Cereales",
+      "ranges": {
+        "ph": {
+          "min": 5.5,
+          "max": 7.2
+        },
+        "temperature": {
+          "min": 25.0,
+          "max": 35.0
+        },
+        "air_humidity": {
+          "min": 35.0,
+          "max": 60.0
+        },
+        "soil_moisture": {
+          "min": 35.0,
+          "max": 65.0
+        }
+      }
+    },
+    {
+      "id": 7,
+      "name": "Avena",
+      "scientific_name": "Avena sativa",
+      "category": "Cereales",
+      "ranges": {
+        "ph": {
+          "min": 5.5,
+          "max": 7.0
+        },
+        "temperature": {
+          "min": 15.0,
+          "max": 22.0
+        },
+        "air_humidity": {
+          "min": 55.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 55.0,
+          "max": 80.0
+        }
+      }
+    },
+    {
+      "id": 8,
+      "name": "Centeno",
+      "scientific_name": "Secale cereale",
+      "category": "Cereales",
+      "ranges": {
+        "ph": {
+          "min": 5.0,
+          "max": 7.0
+        },
+        "temperature": {
+          "min": 12.0,
+          "max": 20.0
+        },
+        "air_humidity": {
+          "min": 45.0,
+          "max": 70.0
+        },
+        "soil_moisture": {
+          "min": 45.0,
+          "max": 70.0
+        }
+      }
+    },
+    {
+      "id": 9,
+      "name": "Triticale",
+      "scientific_name": "× Triticosecale",
+      "category": "Cereales",
+      "ranges": {
+        "ph": {
+          "min": 5.5,
+          "max": 7.2
+        },
+        "temperature": {
+          "min": 14.0,
+          "max": 22.0
+        },
+        "air_humidity": {
+          "min": 45.0,
+          "max": 70.0
+        },
+        "soil_moisture": {
+          "min": 50.0,
+          "max": 75.0
+        }
+      }
+    },
+    {
+      "id": 10,
+      "name": "Quinoa",
+      "scientific_name": "Chenopodium quinoa",
+      "category": "Pseudocereales",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 8.0
+        },
+        "temperature": {
+          "min": 15.0,
+          "max": 20.0
+        },
+        "air_humidity": {
+          "min": 40.0,
+          "max": 65.0
+        },
+        "soil_moisture": {
+          "min": 40.0,
+          "max": 65.0
+        }
+      }
+    },
+    {
+      "id": 11,
+      "name": "Trigo sarraceno",
+      "scientific_name": "Fagopyrum esculentum",
+      "category": "Pseudocereales",
+      "ranges": {
+        "ph": {
+          "min": 5.5,
+          "max": 6.8
+        },
+        "temperature": {
+          "min": 17.0,
+          "max": 23.0
+        },
+        "air_humidity": {
+          "min": 50.0,
+          "max": 70.0
+        },
+        "soil_moisture": {
+          "min": 50.0,
+          "max": 75.0
+        }
+      }
+    },
+    {
+      "id": 12,
+      "name": "Amaranto",
+      "scientific_name": "Amaranthus hypochondriacus",
+      "category": "Pseudocereales",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 7.5
+        },
+        "temperature": {
+          "min": 22.0,
+          "max": 30.0
+        },
+        "air_humidity": {
+          "min": 45.0,
+          "max": 65.0
+        },
+        "soil_moisture": {
+          "min": 45.0,
+          "max": 70.0
+        }
+      }
+    },
+    {
+      "id": 13,
+      "name": "Patata / Papa",
+      "scientific_name": "Solanum tuberosum",
+      "category": "Raíces y tubérculos",
+      "ranges": {
+        "ph": {
+          "min": 5.2,
+          "max": 6.4
+        },
+        "temperature": {
+          "min": 15.0,
+          "max": 22.0
+        },
+        "air_humidity": {
+          "min": 65.0,
+          "max": 80.0
+        },
+        "soil_moisture": {
+          "min": 70.0,
+          "max": 85.0
+        }
+      }
+    },
+    {
+      "id": 14,
+      "name": "Mandioca / Yuca",
+      "scientific_name": "Manihot esculenta",
+      "category": "Raíces y tubérculos",
+      "ranges": {
+        "ph": {
+          "min": 5.5,
+          "max": 6.5
+        },
+        "temperature": {
+          "min": 25.0,
+          "max": 32.0
+        },
+        "air_humidity": {
+          "min": 60.0,
+          "max": 80.0
+        },
+        "soil_moisture": {
+          "min": 45.0,
+          "max": 75.0
+        }
+      }
+    },
+    {
+      "id": 15,
+      "name": "Batata / Boniato",
+      "scientific_name": "Ipomoea batatas",
+      "category": "Raíces y tubérculos",
+      "ranges": {
+        "ph": {
+          "min": 5.5,
+          "max": 6.5
+        },
+        "temperature": {
+          "min": 22.0,
+          "max": 30.0
+        },
+        "air_humidity": {
+          "min": 65.0,
+          "max": 80.0
+        },
+        "soil_moisture": {
+          "min": 55.0,
+          "max": 75.0
+        }
+      }
+    },
+    {
+      "id": 16,
+      "name": "Ñame",
+      "scientific_name": "Dioscorea alata",
+      "category": "Raíces y tubérculos",
+      "ranges": {
+        "ph": {
+          "min": 5.5,
+          "max": 6.8
+        },
+        "temperature": {
+          "min": 25.0,
+          "max": 30.0
+        },
+        "air_humidity": {
+          "min": 70.0,
+          "max": 85.0
+        },
+        "soil_moisture": {
+          "min": 65.0,
+          "max": 85.0
+        }
+      }
+    },
+    {
+      "id": 17,
+      "name": "Taro / Malanga",
+      "scientific_name": "Colocasia esculenta",
+      "category": "Raíces y tubérculos",
+      "ranges": {
+        "ph": {
+          "min": 5.5,
+          "max": 6.5
+        },
+        "temperature": {
+          "min": 24.0,
+          "max": 30.0
+        },
+        "air_humidity": {
+          "min": 75.0,
+          "max": 90.0
+        },
+        "soil_moisture": {
+          "min": 80.0,
+          "max": 100.0
+        }
+      }
+    },
+    {
+      "id": 18,
+      "name": "Remolacha azucarera",
+      "scientific_name": "Beta vulgaris",
+      "category": "Raíces y tubérculos",
+      "ranges": {
+        "ph": {
+          "min": 6.5,
+          "max": 7.5
+        },
+        "temperature": {
+          "min": 16.0,
+          "max": 24.0
+        },
+        "air_humidity": {
+          "min": 55.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 60.0,
+          "max": 80.0
+        }
+      }
+    },
+    {
+      "id": 19,
+      "name": "Zanahoria",
+      "scientific_name": "Daucus carota",
+      "category": "Raíces y tubérculos",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 6.8
+        },
+        "temperature": {
+          "min": 16.0,
+          "max": 22.0
+        },
+        "air_humidity": {
+          "min": 60.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 65.0,
+          "max": 80.0
+        }
+      }
+    },
+    {
+      "id": 20,
+      "name": "Cebolla",
+      "scientific_name": "Allium cepa",
+      "category": "Bulbos",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 7.0
+        },
+        "temperature": {
+          "min": 15.0,
+          "max": 24.0
+        },
+        "air_humidity": {
+          "min": 50.0,
+          "max": 70.0
+        },
+        "soil_moisture": {
+          "min": 65.0,
+          "max": 80.0
+        }
+      }
+    },
+    {
+      "id": 21,
+      "name": "Ajo",
+      "scientific_name": "Allium sativum",
+      "category": "Bulbos",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 7.2
+        },
+        "temperature": {
+          "min": 14.0,
+          "max": 22.0
+        },
+        "air_humidity": {
+          "min": 50.0,
+          "max": 65.0
+        },
+        "soil_moisture": {
+          "min": 55.0,
+          "max": 75.0
+        }
+      }
+    },
+    {
+      "id": 22,
+      "name": "Rábano",
+      "scientific_name": "Raphanus sativus",
+      "category": "Raíces y tubérculos",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 7.0
+        },
+        "temperature": {
+          "min": 14.0,
+          "max": 20.0
+        },
+        "air_humidity": {
+          "min": 60.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 65.0,
+          "max": 80.0
+        }
+      }
+    },
+    {
+      "id": 23,
+      "name": "Jengibre",
+      "scientific_name": "Zingiber officinale",
+      "category": "Rizomas",
+      "ranges": {
+        "ph": {
+          "min": 5.5,
+          "max": 6.5
+        },
+        "temperature": {
+          "min": 24.0,
+          "max": 30.0
+        },
+        "air_humidity": {
+          "min": 75.0,
+          "max": 90.0
+        },
+        "soil_moisture": {
+          "min": 70.0,
+          "max": 85.0
+        }
+      }
+    },
+    {
+      "id": 24,
+      "name": "Soja",
+      "scientific_name": "Glycine max",
+      "category": "Leguminosas",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 6.8
+        },
+        "temperature": {
+          "min": 20.0,
+          "max": 30.0
+        },
+        "air_humidity": {
+          "min": 60.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 55.0,
+          "max": 80.0
+        }
+      }
+    },
+    {
+      "id": 25,
+      "name": "Frijol / Judía común",
+      "scientific_name": "Phaseolus vulgaris",
+      "category": "Leguminosas",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 6.8
+        },
+        "temperature": {
+          "min": 18.0,
+          "max": 26.0
+        },
+        "air_humidity": {
+          "min": 60.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 60.0,
+          "max": 80.0
+        }
+      }
+    },
+    {
+      "id": 26,
+      "name": "Guisante / Arveja",
+      "scientific_name": "Pisum sativum",
+      "category": "Leguminosas",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 7.2
+        },
+        "temperature": {
+          "min": 13.0,
+          "max": 20.0
+        },
+        "air_humidity": {
+          "min": 60.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 60.0,
+          "max": 80.0
+        }
+      }
+    },
+    {
+      "id": 27,
+      "name": "Garbanzo",
+      "scientific_name": "Cicer arietinum",
+      "category": "Leguminosas",
+      "ranges": {
+        "ph": {
+          "min": 6.5,
+          "max": 8.0
+        },
+        "temperature": {
+          "min": 18.0,
+          "max": 26.0
+        },
+        "air_humidity": {
+          "min": 40.0,
+          "max": 60.0
+        },
+        "soil_moisture": {
+          "min": 40.0,
+          "max": 65.0
+        }
+      }
+    },
+    {
+      "id": 28,
+      "name": "Lenteja",
+      "scientific_name": "Lens culinaris",
+      "category": "Leguminosas",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 7.5
+        },
+        "temperature": {
+          "min": 15.0,
+          "max": 24.0
+        },
+        "air_humidity": {
+          "min": 45.0,
+          "max": 65.0
+        },
+        "soil_moisture": {
+          "min": 45.0,
+          "max": 65.0
+        }
+      }
+    },
+    {
+      "id": 29,
+      "name": "Haba",
+      "scientific_name": "Vicia faba",
+      "category": "Leguminosas",
+      "ranges": {
+        "ph": {
+          "min": 6.5,
+          "max": 7.8
+        },
+        "temperature": {
+          "min": 14.0,
+          "max": 22.0
+        },
+        "air_humidity": {
+          "min": 60.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 60.0,
+          "max": 80.0
+        }
+      }
+    },
+    {
+      "id": 30,
+      "name": "Caupí / Frijol carilla",
+      "scientific_name": "Vigna unguiculata",
+      "category": "Leguminosas",
+      "ranges": {
+        "ph": {
+          "min": 5.5,
+          "max": 7.0
+        },
+        "temperature": {
+          "min": 24.0,
+          "max": 32.0
+        },
+        "air_humidity": {
+          "min": 50.0,
+          "max": 70.0
+        },
+        "soil_moisture": {
+          "min": 45.0,
+          "max": 70.0
+        }
+      }
+    },
+    {
+      "id": 31,
+      "name": "Guandú / Gandul",
+      "scientific_name": "Cajanus cajan",
+      "category": "Leguminosas",
+      "ranges": {
+        "ph": {
+          "min": 5.5,
+          "max": 7.0
+        },
+        "temperature": {
+          "min": 22.0,
+          "max": 32.0
+        },
+        "air_humidity": {
+          "min": 50.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 40.0,
+          "max": 70.0
+        }
+      }
+    },
+    {
+      "id": 32,
+      "name": "Frijol mungo",
+      "scientific_name": "Vigna radiata",
+      "category": "Leguminosas",
+      "ranges": {
+        "ph": {
+          "min": 6.2,
+          "max": 7.2
+        },
+        "temperature": {
+          "min": 25.0,
+          "max": 32.0
+        },
+        "air_humidity": {
+          "min": 55.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 50.0,
+          "max": 75.0
+        }
+      }
+    },
+    {
+      "id": 33,
+      "name": "Altramuz / Chocho",
+      "scientific_name": "Lupinus albus",
+      "category": "Leguminosas",
+      "ranges": {
+        "ph": {
+          "min": 5.0,
+          "max": 6.5
+        },
+        "temperature": {
+          "min": 15.0,
+          "max": 22.0
+        },
+        "air_humidity": {
+          "min": 50.0,
+          "max": 70.0
+        },
+        "soil_moisture": {
+          "min": 50.0,
+          "max": 70.0
+        }
+      }
+    },
+    {
+      "id": 34,
+      "name": "Caña de azúcar",
+      "scientific_name": "Saccharum officinarum",
+      "category": "Industriales",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 7.5
+        },
+        "temperature": {
+          "min": 24.0,
+          "max": 35.0
+        },
+        "air_humidity": {
+          "min": 65.0,
+          "max": 85.0
+        },
+        "soil_moisture": {
+          "min": 65.0,
+          "max": 85.0
+        }
+      }
+    },
+    {
+      "id": 35,
+      "name": "Palma aceitera",
+      "scientific_name": "Elaeis guineensis",
+      "category": "Oleaginosas",
+      "ranges": {
+        "ph": {
+          "min": 4.5,
+          "max": 6.5
+        },
+        "temperature": {
+          "min": 25.0,
+          "max": 32.0
+        },
+        "air_humidity": {
+          "min": 75.0,
+          "max": 90.0
+        },
+        "soil_moisture": {
+          "min": 70.0,
+          "max": 90.0
+        }
+      }
+    },
+    {
+      "id": 36,
+      "name": "Girasol",
+      "scientific_name": "Helianthus annuus",
+      "category": "Oleaginosas",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 7.5
+        },
+        "temperature": {
+          "min": 20.0,
+          "max": 28.0
+        },
+        "air_humidity": {
+          "min": 45.0,
+          "max": 65.0
+        },
+        "soil_moisture": {
+          "min": 45.0,
+          "max": 75.0
+        }
+      }
+    },
+    {
+      "id": 37,
+      "name": "Colza / Canola",
+      "scientific_name": "Brassica napus",
+      "category": "Oleaginosas",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 7.2
+        },
+        "temperature": {
+          "min": 14.0,
+          "max": 22.0
+        },
+        "air_humidity": {
+          "min": 55.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 55.0,
+          "max": 75.0
+        }
+      }
+    },
+    {
+      "id": 38,
+      "name": "Cacahuete / Maní",
+      "scientific_name": "Arachis hypogaea",
+      "category": "Oleaginosas",
+      "ranges": {
+        "ph": {
+          "min": 5.8,
+          "max": 6.6
+        },
+        "temperature": {
+          "min": 24.0,
+          "max": 30.0
+        },
+        "air_humidity": {
+          "min": 55.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 55.0,
+          "max": 75.0
+        }
+      }
+    },
+    {
+      "id": 39,
+      "name": "Algodón",
+      "scientific_name": "Gossypium hirsutum",
+      "category": "Fibras / Oleaginosas",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 7.5
+        },
+        "temperature": {
+          "min": 24.0,
+          "max": 34.0
+        },
+        "air_humidity": {
+          "min": 45.0,
+          "max": 65.0
+        },
+        "soil_moisture": {
+          "min": 50.0,
+          "max": 75.0
+        }
+      }
+    },
+    {
+      "id": 40,
+      "name": "Olivo",
+      "scientific_name": "Olea europaea",
+      "category": "Oleaginosas",
+      "ranges": {
+        "ph": {
+          "min": 6.5,
+          "max": 8.0
+        },
+        "temperature": {
+          "min": 18.0,
+          "max": 28.0
+        },
+        "air_humidity": {
+          "min": 40.0,
+          "max": 60.0
+        },
+        "soil_moisture": {
+          "min": 35.0,
+          "max": 65.0
+        }
+      }
+    },
+    {
+      "id": 41,
+      "name": "Cocotero",
+      "scientific_name": "Cocos nucifera",
+      "category": "Oleaginosas",
+      "ranges": {
+        "ph": {
+          "min": 5.5,
+          "max": 7.5
+        },
+        "temperature": {
+          "min": 25.0,
+          "max": 32.0
+        },
+        "air_humidity": {
+          "min": 70.0,
+          "max": 85.0
+        },
+        "soil_moisture": {
+          "min": 65.0,
+          "max": 85.0
+        }
+      }
+    },
+    {
+      "id": 42,
+      "name": "Sésamo / Ajonjolí",
+      "scientific_name": "Sesamum indicum",
+      "category": "Oleaginosas",
+      "ranges": {
+        "ph": {
+          "min": 5.8,
+          "max": 7.2
+        },
+        "temperature": {
+          "min": 25.0,
+          "max": 32.0
+        },
+        "air_humidity": {
+          "min": 45.0,
+          "max": 65.0
+        },
+        "soil_moisture": {
+          "min": 40.0,
+          "max": 65.0
+        }
+      }
+    },
+    {
+      "id": 43,
+      "name": "Cártamo",
+      "scientific_name": "Carthamus tinctorius",
+      "category": "Oleaginosas",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 7.8
+        },
+        "temperature": {
+          "min": 20.0,
+          "max": 30.0
+        },
+        "air_humidity": {
+          "min": 35.0,
+          "max": 55.0
+        },
+        "soil_moisture": {
+          "min": 35.0,
+          "max": 60.0
+        }
+      }
+    },
+    {
+      "id": 44,
+      "name": "Lino",
+      "scientific_name": "Linum usitatissimum",
+      "category": "Fibras / Oleaginosas",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 7.0
+        },
+        "temperature": {
+          "min": 15.0,
+          "max": 22.0
+        },
+        "air_humidity": {
+          "min": 55.0,
+          "max": 70.0
+        },
+        "soil_moisture": {
+          "min": 55.0,
+          "max": 75.0
+        }
+      }
+    },
+    {
+      "id": 45,
+      "name": "Ricino",
+      "scientific_name": "Ricinus communis",
+      "category": "Oleaginosas",
+      "ranges": {
+        "ph": {
+          "min": 5.8,
+          "max": 7.2
+        },
+        "temperature": {
+          "min": 22.0,
+          "max": 30.0
+        },
+        "air_humidity": {
+          "min": 45.0,
+          "max": 65.0
+        },
+        "soil_moisture": {
+          "min": 45.0,
+          "max": 70.0
+        }
+      }
+    },
+    {
+      "id": 46,
+      "name": "Tabaco",
+      "scientific_name": "Nicotiana tabacum",
+      "category": "Industriales",
+      "ranges": {
+        "ph": {
+          "min": 5.5,
+          "max": 6.5
+        },
+        "temperature": {
+          "min": 20.0,
+          "max": 28.0
+        },
+        "air_humidity": {
+          "min": 60.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 60.0,
+          "max": 75.0
+        }
+      }
+    },
+    {
+      "id": 47,
+      "name": "Caucho natural",
+      "scientific_name": "Hevea brasiliensis",
+      "category": "Industriales",
+      "ranges": {
+        "ph": {
+          "min": 4.5,
+          "max": 6.0
+        },
+        "temperature": {
+          "min": 25.0,
+          "max": 30.0
+        },
+        "air_humidity": {
+          "min": 75.0,
+          "max": 90.0
+        },
+        "soil_moisture": {
+          "min": 70.0,
+          "max": 85.0
+        }
+      }
+    },
+    {
+      "id": 48,
+      "name": "Tomate",
+      "scientific_name": "Solanum lycopersicum",
+      "category": "Hortalizas",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 6.8
+        },
+        "temperature": {
+          "min": 20.0,
+          "max": 27.0
+        },
+        "air_humidity": {
+          "min": 55.0,
+          "max": 70.0
+        },
+        "soil_moisture": {
+          "min": 65.0,
+          "max": 80.0
+        }
+      }
+    },
+    {
+      "id": 49,
+      "name": "Pimiento / Chile",
+      "scientific_name": "Capsicum annuum",
+      "category": "Hortalizas",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 6.8
+        },
+        "temperature": {
+          "min": 20.0,
+          "max": 28.0
+        },
+        "air_humidity": {
+          "min": 55.0,
+          "max": 70.0
+        },
+        "soil_moisture": {
+          "min": 65.0,
+          "max": 80.0
+        }
+      }
+    },
+    {
+      "id": 50,
+      "name": "Berenjena",
+      "scientific_name": "Solanum melongena",
+      "category": "Hortalizas",
+      "ranges": {
+        "ph": {
+          "min": 5.8,
+          "max": 6.8
+        },
+        "temperature": {
+          "min": 22.0,
+          "max": 30.0
+        },
+        "air_humidity": {
+          "min": 60.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 65.0,
+          "max": 80.0
+        }
+      }
+    },
+    {
+      "id": 51,
+      "name": "Pepino",
+      "scientific_name": "Cucumis sativus",
+      "category": "Hortalizas",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 6.8
+        },
+        "temperature": {
+          "min": 22.0,
+          "max": 28.0
+        },
+        "air_humidity": {
+          "min": 70.0,
+          "max": 85.0
+        },
+        "soil_moisture": {
+          "min": 70.0,
+          "max": 85.0
+        }
+      }
+    },
+    {
+      "id": 52,
+      "name": "Calabacín / Zucchini",
+      "scientific_name": "Cucurbita pepo",
+      "category": "Hortalizas",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 7.0
+        },
+        "temperature": {
+          "min": 20.0,
+          "max": 28.0
+        },
+        "air_humidity": {
+          "min": 60.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 65.0,
+          "max": 80.0
+        }
+      }
+    },
+    {
+      "id": 53,
+      "name": "Calabaza / Zapallo",
+      "scientific_name": "Cucurbita maxima",
+      "category": "Hortalizas",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 7.0
+        },
+        "temperature": {
+          "min": 20.0,
+          "max": 28.0
+        },
+        "air_humidity": {
+          "min": 60.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 60.0,
+          "max": 75.0
+        }
+      }
+    },
+    {
+      "id": 54,
+      "name": "Sandía",
+      "scientific_name": "Citrullus lanatus",
+      "category": "Hortalizas",
+      "ranges": {
+        "ph": {
+          "min": 5.8,
+          "max": 6.8
+        },
+        "temperature": {
+          "min": 24.0,
+          "max": 32.0
+        },
+        "air_humidity": {
+          "min": 50.0,
+          "max": 65.0
+        },
+        "soil_moisture": {
+          "min": 55.0,
+          "max": 75.0
+        }
+      }
+    },
+    {
+      "id": 55,
+      "name": "Melón",
+      "scientific_name": "Cucumis melo",
+      "category": "Hortalizas",
+      "ranges": {
+        "ph": {
+          "min": 6.2,
+          "max": 7.2
+        },
+        "temperature": {
+          "min": 24.0,
+          "max": 32.0
+        },
+        "air_humidity": {
+          "min": 50.0,
+          "max": 65.0
+        },
+        "soil_moisture": {
+          "min": 55.0,
+          "max": 75.0
+        }
+      }
+    },
+    {
+      "id": 56,
+      "name": "Lechuga",
+      "scientific_name": "Lactuca sativa",
+      "category": "Hortalizas",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 6.8
+        },
+        "temperature": {
+          "min": 14.0,
+          "max": 20.0
+        },
+        "air_humidity": {
+          "min": 60.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 75.0,
+          "max": 90.0
+        }
+      }
+    },
+    {
+      "id": 57,
+      "name": "Repollo / Col",
+      "scientific_name": "Brassica oleracea capitata",
+      "category": "Hortalizas",
+      "ranges": {
+        "ph": {
+          "min": 6.2,
+          "max": 7.2
+        },
+        "temperature": {
+          "min": 15.0,
+          "max": 22.0
+        },
+        "air_humidity": {
+          "min": 65.0,
+          "max": 80.0
+        },
+        "soil_moisture": {
+          "min": 65.0,
+          "max": 80.0
+        }
+      }
+    },
+    {
+      "id": 58,
+      "name": "Brócoli",
+      "scientific_name": "Brassica oleracea italica",
+      "category": "Hortalizas",
+      "ranges": {
+        "ph": {
+          "min": 6.2,
+          "max": 7.0
+        },
+        "temperature": {
+          "min": 15.0,
+          "max": 20.0
+        },
+        "air_humidity": {
+          "min": 65.0,
+          "max": 80.0
+        },
+        "soil_moisture": {
+          "min": 65.0,
+          "max": 80.0
+        }
+      }
+    },
+    {
+      "id": 59,
+      "name": "Coliflor",
+      "scientific_name": "Brassica oleracea botrytis",
+      "category": "Hortalizas",
+      "ranges": {
+        "ph": {
+          "min": 6.2,
+          "max": 7.0
+        },
+        "temperature": {
+          "min": 15.0,
+          "max": 20.0
+        },
+        "air_humidity": {
+          "min": 65.0,
+          "max": 80.0
+        },
+        "soil_moisture": {
+          "min": 70.0,
+          "max": 85.0
+        }
+      }
+    },
+    {
+      "id": 60,
+      "name": "Espinaca",
+      "scientific_name": "Spinacia oleracea",
+      "category": "Hortalizas",
+      "ranges": {
+        "ph": {
+          "min": 6.2,
+          "max": 7.2
+        },
+        "temperature": {
+          "min": 12.0,
+          "max": 18.0
+        },
+        "air_humidity": {
+          "min": 60.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 70.0,
+          "max": 85.0
+        }
+      }
+    },
+    {
+      "id": 61,
+      "name": "Apio",
+      "scientific_name": "Apium graveolens",
+      "category": "Hortalizas",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 6.8
+        },
+        "temperature": {
+          "min": 15.0,
+          "max": 21.0
+        },
+        "air_humidity": {
+          "min": 65.0,
+          "max": 80.0
+        },
+        "soil_moisture": {
+          "min": 75.0,
+          "max": 90.0
+        }
+      }
+    },
+    {
+      "id": 62,
+      "name": "Espárrago",
+      "scientific_name": "Asparagus officinalis",
+      "category": "Hortalizas",
+      "ranges": {
+        "ph": {
+          "min": 6.5,
+          "max": 7.5
+        },
+        "temperature": {
+          "min": 18.0,
+          "max": 25.0
+        },
+        "air_humidity": {
+          "min": 50.0,
+          "max": 70.0
+        },
+        "soil_moisture": {
+          "min": 55.0,
+          "max": 75.0
+        }
+      }
+    },
+    {
+      "id": 63,
+      "name": "Alcachofa",
+      "scientific_name": "Cynara cardunculus",
+      "category": "Hortalizas",
+      "ranges": {
+        "ph": {
+          "min": 6.5,
+          "max": 7.5
+        },
+        "temperature": {
+          "min": 14.0,
+          "max": 22.0
+        },
+        "air_humidity": {
+          "min": 55.0,
+          "max": 70.0
+        },
+        "soil_moisture": {
+          "min": 60.0,
+          "max": 75.0
+        }
+      }
+    },
+    {
+      "id": 64,
+      "name": "Okra / Quimbombó",
+      "scientific_name": "Abelmoschus esculentus",
+      "category": "Hortalizas",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 6.8
+        },
+        "temperature": {
+          "min": 24.0,
+          "max": 32.0
+        },
+        "air_humidity": {
+          "min": 60.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 55.0,
+          "max": 75.0
+        }
+      }
+    },
+    {
+      "id": 65,
+      "name": "Puerro",
+      "scientific_name": "Allium ampeloprasum",
+      "category": "Hortalizas",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 7.0
+        },
+        "temperature": {
+          "min": 14.0,
+          "max": 22.0
+        },
+        "air_humidity": {
+          "min": 60.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 65.0,
+          "max": 80.0
+        }
+      }
+    },
+    {
+      "id": 66,
+      "name": "Champiñón",
+      "scientific_name": "Agaricus bisporus",
+      "category": "Hongos",
+      "ranges": {
+        "ph": {
+          "min": 6.5,
+          "max": 7.2
+        },
+        "temperature": {
+          "min": 15.0,
+          "max": 18.0
+        },
+        "air_humidity": {
+          "min": 85.0,
+          "max": 92.0
+        },
+        "soil_moisture": {
+          "min": 65.0,
+          "max": 75.0
+        }
+      }
+    },
+    {
+      "id": 67,
+      "name": "Plátano / Banano",
+      "scientific_name": "Musa × paradisiaca",
+      "category": "Frutales tropicales",
+      "ranges": {
+        "ph": {
+          "min": 5.5,
+          "max": 6.5
+        },
+        "temperature": {
+          "min": 25.0,
+          "max": 30.0
+        },
+        "air_humidity": {
+          "min": 75.0,
+          "max": 90.0
+        },
+        "soil_moisture": {
+          "min": 70.0,
+          "max": 85.0
+        }
+      }
+    },
+    {
+      "id": 68,
+      "name": "Mango",
+      "scientific_name": "Mangifera indica",
+      "category": "Frutales tropicales",
+      "ranges": {
+        "ph": {
+          "min": 5.5,
+          "max": 7.0
+        },
+        "temperature": {
+          "min": 24.0,
+          "max": 32.0
+        },
+        "air_humidity": {
+          "min": 50.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 45.0,
+          "max": 70.0
+        }
+      }
+    },
+    {
+      "id": 69,
+      "name": "Piña / Ananá",
+      "scientific_name": "Ananas comosus",
+      "category": "Frutales tropicales",
+      "ranges": {
+        "ph": {
+          "min": 4.5,
+          "max": 5.8
+        },
+        "temperature": {
+          "min": 22.0,
+          "max": 30.0
+        },
+        "air_humidity": {
+          "min": 65.0,
+          "max": 80.0
+        },
+        "soil_moisture": {
+          "min": 50.0,
+          "max": 70.0
+        }
+      }
+    },
+    {
+      "id": 70,
+      "name": "Papaya",
+      "scientific_name": "Carica papaya",
+      "category": "Frutales tropicales",
+      "ranges": {
+        "ph": {
+          "min": 5.8,
+          "max": 6.8
+        },
+        "temperature": {
+          "min": 24.0,
+          "max": 30.0
+        },
+        "air_humidity": {
+          "min": 65.0,
+          "max": 80.0
+        },
+        "soil_moisture": {
+          "min": 65.0,
+          "max": 80.0
+        }
+      }
+    },
+    {
+      "id": 71,
+      "name": "Aguacate / Palta",
+      "scientific_name": "Persea americana",
+      "category": "Frutales subtropicales",
+      "ranges": {
+        "ph": {
+          "min": 5.5,
+          "max": 6.5
+        },
+        "temperature": {
+          "min": 18.0,
+          "max": 26.0
+        },
+        "air_humidity": {
+          "min": 60.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 65.0,
+          "max": 80.0
+        }
+      }
+    },
+    {
+      "id": 72,
+      "name": "Naranjo",
+      "scientific_name": "Citrus × sinensis",
+      "category": "Cítricos",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 7.0
+        },
+        "temperature": {
+          "min": 20.0,
+          "max": 30.0
+        },
+        "air_humidity": {
+          "min": 55.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 55.0,
+          "max": 75.0
+        }
+      }
+    },
+    {
+      "id": 73,
+      "name": "Mandarino",
+      "scientific_name": "Citrus reticulata",
+      "category": "Cítricos",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 7.0
+        },
+        "temperature": {
+          "min": 20.0,
+          "max": 28.0
+        },
+        "air_humidity": {
+          "min": 55.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 55.0,
+          "max": 75.0
+        }
+      }
+    },
+    {
+      "id": 74,
+      "name": "Limonero",
+      "scientific_name": "Citrus limon",
+      "category": "Cítricos",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 7.0
+        },
+        "temperature": {
+          "min": 18.0,
+          "max": 28.0
+        },
+        "air_humidity": {
+          "min": 55.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 55.0,
+          "max": 75.0
+        }
+      }
+    },
+    {
+      "id": 75,
+      "name": "Pomelo / Toronja",
+      "scientific_name": "Citrus × paradisi",
+      "category": "Cítricos",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 7.0
+        },
+        "temperature": {
+          "min": 22.0,
+          "max": 32.0
+        },
+        "air_humidity": {
+          "min": 60.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 55.0,
+          "max": 75.0
+        }
+      }
+    },
+    {
+      "id": 76,
+      "name": "Dátil (Palmera)",
+      "scientific_name": "Phoenix dactylifera",
+      "category": "Frutales áridos",
+      "ranges": {
+        "ph": {
+          "min": 7.0,
+          "max": 8.2
+        },
+        "temperature": {
+          "min": 25.0,
+          "max": 38.0
+        },
+        "air_humidity": {
+          "min": 25.0,
+          "max": 45.0
+        },
+        "soil_moisture": {
+          "min": 45.0,
+          "max": 70.0
+        }
+      }
+    },
+    {
+      "id": 77,
+      "name": "Guayaba",
+      "scientific_name": "Psidium guajava",
+      "category": "Frutales tropicales",
+      "ranges": {
+        "ph": {
+          "min": 5.5,
+          "max": 7.0
+        },
+        "temperature": {
+          "min": 23.0,
+          "max": 30.0
+        },
+        "air_humidity": {
+          "min": 60.0,
+          "max": 80.0
+        },
+        "soil_moisture": {
+          "min": 55.0,
+          "max": 75.0
+        }
+      }
+    },
+    {
+      "id": 78,
+      "name": "Maracuyá",
+      "scientific_name": "Passiflora edulis",
+      "category": "Frutales tropicales",
+      "ranges": {
+        "ph": {
+          "min": 5.5,
+          "max": 6.8
+        },
+        "temperature": {
+          "min": 22.0,
+          "max": 28.0
+        },
+        "air_humidity": {
+          "min": 65.0,
+          "max": 80.0
+        },
+        "soil_moisture": {
+          "min": 65.0,
+          "max": 80.0
+        }
+      }
+    },
+    {
+      "id": 79,
+      "name": "Lichi",
+      "scientific_name": "Litchi chinensis",
+      "category": "Frutales subtropicales",
+      "ranges": {
+        "ph": {
+          "min": 5.5,
+          "max": 6.5
+        },
+        "temperature": {
+          "min": 22.0,
+          "max": 28.0
+        },
+        "air_humidity": {
+          "min": 70.0,
+          "max": 85.0
+        },
+        "soil_moisture": {
+          "min": 65.0,
+          "max": 80.0
+        }
+      }
+    },
+    {
+      "id": 80,
+      "name": "Kiwi",
+      "scientific_name": "Actinidia deliciosa",
+      "category": "Frutales templados",
+      "ranges": {
+        "ph": {
+          "min": 5.5,
+          "max": 6.5
+        },
+        "temperature": {
+          "min": 15.0,
+          "max": 24.0
+        },
+        "air_humidity": {
+          "min": 65.0,
+          "max": 80.0
+        },
+        "soil_moisture": {
+          "min": 70.0,
+          "max": 85.0
+        }
+      }
+    },
+    {
+      "id": 81,
+      "name": "Vid / Uva",
+      "scientific_name": "Vitis vinifera",
+      "category": "Frutales templados",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 7.5
+        },
+        "temperature": {
+          "min": 18.0,
+          "max": 28.0
+        },
+        "air_humidity": {
+          "min": 45.0,
+          "max": 65.0
+        },
+        "soil_moisture": {
+          "min": 40.0,
+          "max": 65.0
+        }
+      }
+    },
+    {
+      "id": 82,
+      "name": "Manzano",
+      "scientific_name": "Malus domestica",
+      "category": "Frutales templados",
+      "ranges": {
+        "ph": {
+          "min": 5.8,
+          "max": 6.8
+        },
+        "temperature": {
+          "min": 15.0,
+          "max": 24.0
+        },
+        "air_humidity": {
+          "min": 55.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 60.0,
+          "max": 75.0
+        }
+      }
+    },
+    {
+      "id": 83,
+      "name": "Peral",
+      "scientific_name": "Pyrus communis",
+      "category": "Frutales templados",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 7.0
+        },
+        "temperature": {
+          "min": 15.0,
+          "max": 24.0
+        },
+        "air_humidity": {
+          "min": 55.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 60.0,
+          "max": 75.0
+        }
+      }
+    },
+    {
+      "id": 84,
+      "name": "Melocotonero / Durazno",
+      "scientific_name": "Prunus persica",
+      "category": "Frutales templados",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 6.8
+        },
+        "temperature": {
+          "min": 18.0,
+          "max": 26.0
+        },
+        "air_humidity": {
+          "min": 50.0,
+          "max": 70.0
+        },
+        "soil_moisture": {
+          "min": 55.0,
+          "max": 75.0
+        }
+      }
+    },
+    {
+      "id": 85,
+      "name": "Ciruelo",
+      "scientific_name": "Prunus domestica",
+      "category": "Frutales templados",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 7.0
+        },
+        "temperature": {
+          "min": 16.0,
+          "max": 24.0
+        },
+        "air_humidity": {
+          "min": 55.0,
+          "max": 70.0
+        },
+        "soil_moisture": {
+          "min": 55.0,
+          "max": 75.0
+        }
+      }
+    },
+    {
+      "id": 86,
+      "name": "Cerezo",
+      "scientific_name": "Prunus avium",
+      "category": "Frutales templados",
+      "ranges": {
+        "ph": {
+          "min": 6.0,
+          "max": 7.0
+        },
+        "temperature": {
+          "min": 15.0,
+          "max": 22.0
+        },
+        "air_humidity": {
+          "min": 50.0,
+          "max": 65.0
+        },
+        "soil_moisture": {
+          "min": 55.0,
+          "max": 70.0
+        }
+      }
+    },
+    {
+      "id": 87,
+      "name": "Albaricoquero",
+      "scientific_name": "Prunus armeniaca",
+      "category": "Frutales templados",
+      "ranges": {
+        "ph": {
+          "min": 6.2,
+          "max": 7.5
+        },
+        "temperature": {
+          "min": 18.0,
+          "max": 26.0
+        },
+        "air_humidity": {
+          "min": 45.0,
+          "max": 65.0
+        },
+        "soil_moisture": {
+          "min": 50.0,
+          "max": 70.0
+        }
+      }
+    },
+    {
+      "id": 88,
+      "name": "Fresa / Frutilla",
+      "scientific_name": "Fragaria × ananassa",
+      "category": "Berries",
+      "ranges": {
+        "ph": {
+          "min": 5.5,
+          "max": 6.5
+        },
+        "temperature": {
+          "min": 15.0,
+          "max": 22.0
+        },
+        "air_humidity": {
+          "min": 60.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 70.0,
+          "max": 85.0
+        }
+      }
+    },
+    {
+      "id": 89,
+      "name": "Arándano",
+      "scientific_name": "Vaccinium corymbosum",
+      "category": "Berries",
+      "ranges": {
+        "ph": {
+          "min": 4.5,
+          "max": 5.5
+        },
+        "temperature": {
+          "min": 16.0,
+          "max": 24.0
+        },
+        "air_humidity": {
+          "min": 60.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 70.0,
+          "max": 85.0
+        }
+      }
+    },
+    {
+      "id": 90,
+      "name": "Frambuesa",
+      "scientific_name": "Rubus idaeus",
+      "category": "Berries",
+      "ranges": {
+        "ph": {
+          "min": 5.5,
+          "max": 6.5
+        },
+        "temperature": {
+          "min": 15.0,
+          "max": 22.0
+        },
+        "air_humidity": {
+          "min": 60.0,
+          "max": 75.0
+        },
+        "soil_moisture": {
+          "min": 65.0,
+          "max": 80.0
+        }
+      }
+    },
+    {
+      "id": 91,
+      "name": "Almendro",
+      "scientific_name": "Prunus dulcis",
+      "category": "Frutos secos",
+      "ranges": {
+        "ph": {
+          "min": 6.5,
+          "max": 8.0
+        },
+        "temperature": {
+          "min": 20.0,
+          "max": 30.0
+        },
+        "air_humidity": {
+          "min": 40.0,
+          "max": 60.0
+        },
+        "soil_moisture": {
+          "min": 40.0,
+          "max": 65.0
+        }
+      }
+    },
+    {
+      "id": 92,
+      "name": "Nogal",
+      "scientific_name": "Juglans regia",
+      "category": "Frutos secos",
+      "ranges": {
+        "ph": {
+          "min": 6.2,
+          "max": 7.5
+        },
+        "temperature": {
+          "min": 18.0,
+          "max": 26.0
+        },
+        "air_humidity": {
+          "min": 50.0,
+          "max": 70.0
+        },
+        "soil_moisture": {
+          "min": 60.0,
+          "max": 75.0
+        }
+      }
+    },
+    {
+      "id": 93,
+      "name": "Pistachero",
+      "scientific_name": "Pistacia vera",
+      "category": "Frutos secos",
+      "ranges": {
+        "ph": {
+          "min": 7.0,
+          "max": 8.0
+        },
+        "temperature": {
+          "min": 22.0,
+          "max": 34.0
+        },
+        "air_humidity": {
+          "min": 30.0,
+          "max": 50.0
+        },
+        "soil_moisture": {
+          "min": 35.0,
+          "max": 60.0
+        }
+      }
+    },
+    {
+      "id": 94,
+      "name": "Avellano",
+      "scientific_name": "Corylus avellana",
+      "category": "Frutos secos",
+      "ranges": {
+        "ph": {
+          "min": 5.8,
+          "max": 6.8
+        },
+        "temperature": {
+          "min": 15.0,
+          "max": 22.0
+        },
+        "air_humidity": {
+          "min": 65.0,
+          "max": 80.0
+        },
+        "soil_moisture": {
+          "min": 65.0,
+          "max": 80.0
+        }
+      }
+    },
+    {
+      "id": 95,
+      "name": "Café Arábica",
+      "scientific_name": "Coffea arabica",
+      "category": "Estimulantes",
+      "ranges": {
+        "ph": {
+          "min": 5.0,
+          "max": 6.0
+        },
+        "temperature": {
+          "min": 18.0,
+          "max": 24.0
+        },
+        "air_humidity": {
+          "min": 70.0,
+          "max": 85.0
+        },
+        "soil_moisture": {
+          "min": 65.0,
+          "max": 80.0
+        }
+      }
+    },
+    {
+      "id": 96,
+      "name": "Café Robusta",
+      "scientific_name": "Coffea canephora",
+      "category": "Estimulantes",
+      "ranges": {
+        "ph": {
+          "min": 5.0,
+          "max": 6.2
+        },
+        "temperature": {
+          "min": 22.0,
+          "max": 28.0
+        },
+        "air_humidity": {
+          "min": 75.0,
+          "max": 90.0
+        },
+        "soil_moisture": {
+          "min": 70.0,
+          "max": 85.0
+        }
+      }
+    },
+    {
+      "id": 97,
+      "name": "Cacao",
+      "scientific_name": "Theobroma cacao",
+      "category": "Estimulantes",
+      "ranges": {
+        "ph": {
+          "min": 5.5,
+          "max": 6.8
+        },
+        "temperature": {
+          "min": 22.0,
+          "max": 28.0
+        },
+        "air_humidity": {
+          "min": 75.0,
+          "max": 90.0
+        },
+        "soil_moisture": {
+          "min": 70.0,
+          "max": 85.0
+        }
+      }
+    },
+    {
+      "id": 98,
+      "name": "Té",
+      "scientific_name": "Camellia sinensis",
+      "category": "Estimulantes",
+      "ranges": {
+        "ph": {
+          "min": 4.5,
+          "max": 5.5
+        },
+        "temperature": {
+          "min": 18.0,
+          "max": 25.0
+        },
+        "air_humidity": {
+          "min": 70.0,
+          "max": 85.0
+        },
+        "soil_moisture": {
+          "min": 70.0,
+          "max": 85.0
+        }
+      }
+    },
+    {
+      "id": 99,
+      "name": "Pimienta negra",
+      "scientific_name": "Piper nigrum",
+      "category": "Especias",
+      "ranges": {
+        "ph": {
+          "min": 5.5,
+          "max": 6.5
+        },
+        "temperature": {
+          "min": 24.0,
+          "max": 30.0
+        },
+        "air_humidity": {
+          "min": 75.0,
+          "max": 90.0
+        },
+        "soil_moisture": {
+          "min": 70.0,
+          "max": 85.0
+        }
+      }
+    },
+    {
+      "id": 100,
+      "name": "Alfalfa",
+      "scientific_name": "Medicago sativa",
+      "category": "Forrajes",
+      "ranges": {
+        "ph": {
+          "min": 6.5,
+          "max": 7.8
+        },
+        "temperature": {
+          "min": 18.0,
+          "max": 28.0
+        },
+        "air_humidity": {
+          "min": 45.0,
+          "max": 65.0
+        },
+        "soil_moisture": {
+          "min": 50.0,
+          "max": 75.0
+        }
+      }
+    }
+  ]
+}

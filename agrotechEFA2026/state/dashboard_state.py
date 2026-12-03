@@ -1,11 +1,17 @@
 import asyncio
+import logging
 import math
 import re
 
 import reflex as rx
+from sqlalchemy.exc import SQLAlchemyError
 
 from ..components import colors
+from ..db import consultas
 from ..services.meteorologia import ErrorMeteorologia, obtener_meteorologia_actual
+from .auth_state import AuthState
+
+logger = logging.getLogger(__name__)
 
 FORMAS = {
     "rectangulo": "Rectángulo",
@@ -59,6 +65,7 @@ def validar_paso_creacion_parcela(
     superficie: str,
     vertices: list[dict[str, int]] | None = None,
     opcion_sectores: str = "",
+    tipo_parcela: str = "Exterior (campo)",
 ) -> str:
     """Devuelve el error del paso actual o una cadena vacía si es válido."""
     if paso == 1:
@@ -74,6 +81,8 @@ def validar_paso_creacion_parcela(
             return "Escribe la provincia de la parcela."
         if len(provincia.strip()) > 80:
             return "La provincia no puede superar 80 caracteres."
+        if tipo_parcela not in ("Interior (invernadero)", "Exterior (campo)"):
+            return "Elige interior (invernadero) o exterior (campo)."
         return ""
     if paso == 2:
         try:
@@ -742,14 +751,14 @@ def _crear_sector(
     width: str,
     height: str,
     lecturas: dict[str, str] | None = None,
-    alerta_demo: str = "",
+    severidad_alerta: str = "",
 ) -> dict[str, str]:
     datos = {
         "id": sector_id,
         "parcel_id": parcela_id,
         "name": nombre,
         "crop": cultivo,
-        "crop_icon": CULTIVOS[cultivo],
+        "crop_icon": CULTIVOS.get(cultivo, "🌱"),
         "left": left,
         "top": top,
         "width": width,
@@ -758,7 +767,8 @@ def _crear_sector(
         "stroke_points": "0,0 100,0 100,100 0,100",
         "label_x": "50",
         "label_y": "50",
-        "demo_alert": alerta_demo,
+        "alert_severity": severidad_alerta,
+        "alert_message": "",
     }
     lecturas = lecturas or {}
     for tipo, *_ in SENSORES:
@@ -867,7 +877,7 @@ def _crear_notificaciones_demo(
     notificaciones = []
 
     for sector in sectores:
-        nivel = sector.get("demo_alert", "")
+        nivel = sector.get("alert_severity", "")
         parcela = parcelas_por_id.get(sector["parcel_id"])
         if nivel not in mensajes or parcela is None:
             continue
@@ -952,7 +962,7 @@ def _crear_parcela_dibujada(
     vertices: list[dict[str, int]],
     municipio: str,
     provincia: str,
-    alerta_demo: str = "",
+    severidad_alerta: str = "",
 ) -> dict[str, str]:
     return {
         "id": parcela_id,
@@ -966,7 +976,7 @@ def _crear_parcela_dibujada(
         "stroke_points": " ".join(
             f'{vertice["x"]},{vertice["y"]}' for vertice in vertices
         ),
-        "demo_alert": alerta_demo,
+        "alert_severity": severidad_alerta,
     }
 
 
@@ -1017,9 +1027,9 @@ def _crear_parcelas_demo() -> list[dict[str, str]]:
             [{"x": x, "y": y} for x, y in vertices],
             municipio,
             provincia,
-            alerta_demo,
+            severidad_alerta,
         )
-        for parcela_id, nombre, area, vertices, municipio, provincia, alerta_demo in parcelas
+        for parcela_id, nombre, area, vertices, municipio, provincia, severidad_alerta in parcelas
     ]
 
 
@@ -1036,11 +1046,181 @@ def _meteorologia_vacia() -> dict[str, str]:
     }
 
 
-class DashboardState(rx.State):
-    """Estado temporal de la maqueta de parcelas y sectores."""
+def _formatear_numero(valor: float | None) -> str:
+    return "" if valor is None else f"{valor:g}"
 
-    parcelas: list[dict[str, str]] = _crear_parcelas_demo()
-    sectores: list[dict[str, str]] = _crear_sectores_demo()
+
+def _nombre_cultivo(nombre: str) -> str:
+    return next(
+        (etiqueta for etiqueta in CULTIVOS if etiqueta.casefold() == nombre.casefold()),
+        nombre.replace("_", " ").title(),
+    )
+
+
+def _contorno_css(vertices: list[list[float]]) -> str:
+    coordenadas = ", ".join(
+        f"{float(x):g}% {float(y):g}%" for x, y in vertices
+    )
+    return f"polygon({coordenadas})"
+
+
+def _mapear_parcela(parcela, alerta: str = "") -> dict[str, str]:
+    if parcela.id is None:
+        raise ValueError("La base de datos devolvió una parcela sin id.")
+    formas = {
+        "rectangle": "rectangulo",
+        "square": "cuadrado",
+        "circle": "circulo",
+        "polygon": "poligono",
+        "drawn": "dibujada",
+    }
+    forma = formas.get(parcela.shape, "rectangulo")
+    vertices = parcela.outline or []
+    if forma == "dibujada":
+        contorno = _contorno_css(vertices) if vertices else "inset(0)"
+        puntos = vertices or [[0, 0], [100, 0], [100, 100], [0, 100]]
+    else:
+        contorno = ""
+        puntos = FORMAS_POLIGONO.get(forma, FORMAS_POLIGONO["rectangulo"])
+
+    return {
+        "id": str(parcela.id),
+        "name": parcela.name,
+        "area_m2": _formatear_numero(parcela.area_m2),
+        "shape": forma,
+        "shape_label": FORMAS.get(forma, forma.title()),
+        "outline": contorno,
+        "stroke_points": " ".join(f"{x:g},{y:g}" for x, y in puntos),
+        "municipality": parcela.municipality,
+        "province": parcela.province,
+        "kind": parcela.kind,
+        "alert_severity": alerta,
+    }
+
+
+def _mapear_sector(
+    sector,
+    cultivo_por_id: dict[int, str],
+    lecturas: dict[str, consultas.EstadoSensor],
+    alerta: tuple[str, str] | None,
+) -> dict[str, str]:
+    if sector.id is None:
+        raise ValueError("La base de datos devolvió un sector sin id.")
+    cultivo = (
+        _nombre_cultivo(cultivo_por_id[sector.crop_id])
+        if sector.crop_id in cultivo_por_id
+        else "Sin cultivo"
+    )
+    datos = _crear_sector(
+        str(sector.id),
+        str(sector.parcel_id),
+        sector.name,
+        cultivo,
+        _formatear_numero(sector.left_pct),
+        _formatear_numero(sector.top_pct),
+        _formatear_numero(sector.width_pct),
+        _formatear_numero(sector.height_pct),
+        severidad_alerta=alerta[0] if alerta else "",
+    )
+    datos["alert_message"] = alerta[1] if alerta else ""
+    datos["crop_id"] = "" if sector.crop_id is None else str(sector.crop_id)
+
+    if sector.outline:
+        datos["outline"] = _contorno_css(sector.outline)
+        datos["stroke_points"] = " ".join(
+            f"{float(x):g},{float(y):g}" for x, y in sector.outline
+        )
+        _ubicar_etiqueta_sector(
+            datos,
+            [(float(x), float(y)) for x, y in sector.outline],
+        )
+
+    for tipo, *_ in SENSORES:
+        lectura = lecturas.get(tipo)
+        datos[f"has_{tipo}"] = "yes" if lectura is not None else "no"
+        datos[tipo] = _formatear_numero(lectura.value) if lectura else ""
+        datos[f"status_{tipo}"] = lectura.status if lectura else "no_data"
+        datos[f"sensor_id_{tipo}"] = str(lectura.sensor_id) if lectura else ""
+    return datos
+
+
+def _cargar_datos_usuario(
+    usuario_id: int,
+) -> tuple[
+    list[dict[str, str]],
+    list[dict[str, str]],
+    list[dict[str, str]],
+    list[dict[str, str]],
+]:
+    cultivos_db = consultas.listar_cultivos()
+    cultivo_por_id = {
+        cultivo.id: cultivo.name
+        for cultivo in cultivos_db
+    }
+    cultivos = [
+        {"id": str(cultivo.id), "name": _nombre_cultivo(cultivo.name)}
+        for cultivo in cultivos_db
+    ]
+    alertas_db = consultas.alertas_pendientes_con_origen(usuario_id)
+    alerta_por_sector: dict[int, tuple[str, str]] = {}
+    alerta_por_parcela: dict[int, str] = {}
+    notificaciones = []
+    for alerta in alertas_db:
+        severidad = "danger" if alerta.type == "HIGH" else "warning"
+        if (
+            severidad == "danger"
+            or alerta.sector_id not in alerta_por_sector
+            or alerta_por_sector[alerta.sector_id][0] != "danger"
+        ):
+            alerta_por_sector[alerta.sector_id] = (severidad, alerta.message)
+        if severidad == "danger" or alerta.parcel_id not in alerta_por_parcela:
+            alerta_por_parcela[alerta.parcel_id] = severidad
+        notificaciones.append(
+            {
+                "id": str(alerta.id),
+                "severity": severidad,
+                "message": alerta.message,
+                "parcel_name": alerta.parcel_name,
+                "sector_name": alerta.sector_name,
+                "url": f"/parcelas/{alerta.parcel_id}/sectores/{alerta.sector_id}",
+            }
+        )
+
+    parcelas = []
+    sectores = []
+    for parcela in consultas.listar_parcelas(usuario_id):
+        if parcela.id is None:
+            raise ValueError("La base de datos devolvió una parcela sin id.")
+        parcelas.append(
+            _mapear_parcela(
+                parcela,
+                alerta_por_parcela.get(parcela.id, ""),
+            )
+        )
+        lecturas_por_sector: dict[int, dict[str, consultas.EstadoSensor]] = {}
+        for lectura in consultas.ultimas_lecturas(usuario_id, parcela.id):
+            lecturas_por_sector.setdefault(lectura.sector_id, {})[
+                lectura.type
+            ] = lectura
+        for sector in consultas.listar_sectores(usuario_id, parcela.id):
+            sectores.append(
+                _mapear_sector(
+                    sector,
+                    cultivo_por_id,
+                    lecturas_por_sector.get(sector.id, {}),
+                    alerta_por_sector.get(sector.id),
+                )
+            )
+    return parcelas, sectores, cultivos, notificaciones
+
+
+class DashboardState(rx.State):
+    """Estado del panel con datos persistidos por usuario."""
+
+    parcelas: list[dict[str, str]] = []
+    sectores: list[dict[str, str]] = []
+    cultivos_disponibles: list[dict[str, str]] = []
+    notificaciones: list[dict[str, str]] = []
     parcela_id_seleccionada: str = ""
     sector_id_seleccionado: str = ""
     sector_abierto: bool = False
@@ -1063,6 +1243,7 @@ class DashboardState(rx.State):
     vertices_nueva_parcela: list[dict[str, str]] = []
     error_formulario: str = ""
     mensaje_formulario: str = ""
+    tipo_parcela_nueva: str = "Exterior (campo)"
 
     meteorologia_actual: dict[str, str] = _meteorologia_vacia()
     meteorologia_cargando: bool = False
@@ -1071,6 +1252,56 @@ class DashboardState(rx.State):
 
     tipo_sensor_nuevo: str = "Temperatura"
     mensaje_sensor: str = ""
+    error_datos: str = ""
+    datos_cargando: bool = False
+
+    async def _recargar_datos(self, usuario_id: int) -> bool:
+        self.datos_cargando = True
+        self.error_datos = ""
+        self.parcelas = []
+        self.sectores = []
+        self.notificaciones = []
+        self.cultivos_disponibles = []
+        try:
+            datos = await asyncio.to_thread(_cargar_datos_usuario, usuario_id)
+        except (ValueError, PermissionError) as error:
+            self.error_datos = str(error)
+            logger.warning("No se pudieron cargar los datos del usuario %s: %s", usuario_id, error)
+            self.datos_cargando = False
+            return False
+        except SQLAlchemyError:
+            logger.exception("No se pudieron cargar los datos del panel.")
+            self.error_datos = (
+                "No se pudieron cargar los datos. Comprueba la conexión e inténtalo de nuevo."
+            )
+            self.datos_cargando = False
+            return False
+
+        (
+            self.parcelas,
+            self.sectores,
+            self.cultivos_disponibles,
+            self.notificaciones,
+        ) = datos
+        self.datos_cargando = False
+        return True
+
+    def _limpiar_datos_usuario(self):
+        self.parcelas = []
+        self.sectores = []
+        self.cultivos_disponibles = []
+        self.notificaciones = []
+        self.clima_por_parcela = {}
+        self.error_datos = ""
+        self.datos_cargando = False
+
+    @rx.event
+    async def recargar_datos(self):
+        auth = await self.get_state(AuthState)
+        if auth._usuario_id is None:
+            self._limpiar_datos_usuario()
+            return rx.redirect("/login")
+        await self._recargar_datos(auth._usuario_id)
 
     @rx.var
     def parcela_seleccionada(self) -> dict[str, str]:
@@ -1092,8 +1323,8 @@ class DashboardState(rx.State):
         ]
 
     @rx.var
-    def notificaciones(self) -> list[dict[str, str]]:
-        return _crear_notificaciones_demo(self.parcelas, self.sectores)
+    def opciones_cultivo(self) -> list[str]:
+        return ["Sin cultivo", *[cultivo["name"] for cultivo in self.cultivos_disponibles]]
 
     @rx.var
     def parcelas_con_iconos_cultivo(self) -> list[dict[str, str]]:
@@ -1202,7 +1433,17 @@ class DashboardState(rx.State):
         ]
 
     @rx.event
-    def sincronizar_ruta(self):
+    async def sincronizar_ruta(self):
+        auth = await self.get_state(AuthState)
+        if auth._usuario_id is None:
+            self._limpiar_datos_usuario()
+            auth._ruta_pendiente = self.router.url.path
+            return rx.redirect("/login")
+
+        if not await self._recargar_datos(auth._usuario_id):
+            if self.router.url.path != "/":
+                return rx.redirect("/")
+
         ruta = _analizar_ruta_navegacion(self.router.url.path)
         if ruta is None:
             return rx.redirect("/")
@@ -1221,6 +1462,9 @@ class DashboardState(rx.State):
             return DashboardState.cargar_clima_fichas()
 
         if vista == "creacion":
+            if auth._rol != "farmer":
+                self.error_formulario = "Solo un agricultor puede crear parcelas."
+                return rx.redirect("/")
             try:
                 paso = int(ruta[1])
             except ValueError:
@@ -1238,6 +1482,7 @@ class DashboardState(rx.State):
                         {"x": int(punto["x"]), "y": int(punto["y"])}
                         for punto in self.vertices_nueva_parcela
                     ],
+                    tipo_parcela=self.tipo_parcela_nueva,
                 )
                 if error:
                     self.paso_creacion_parcela = paso_previo
@@ -1252,6 +1497,10 @@ class DashboardState(rx.State):
             self.error_formulario = ""
             self.mensaje_formulario = ""
             return
+
+        if vista in ("dibujo", "redimensionar") and auth._rol != "farmer":
+            self.mensaje_formulario = "Solo un agricultor puede editar sectores."
+            return rx.redirect("/")
 
         parcela_id = ruta[1]
         parcela = next(
@@ -1327,6 +1576,15 @@ class DashboardState(rx.State):
     @rx.event
     def actualizar_provincia(self, valor: str):
         self.nueva_provincia = valor
+
+    @rx.event
+    def actualizar_tipo_parcela(self, valor: str):
+        if valor in ("Interior (invernadero)", "Exterior (campo)"):
+            self.tipo_parcela_nueva = valor
+            self.error_formulario = ""
+            self.mensaje_formulario = ""
+        else:
+            self.error_formulario = "Elige interior (invernadero) o exterior (campo)."
 
     @rx.event
     def agregar_vertice(self, x: int, y: int):
@@ -1453,7 +1711,7 @@ class DashboardState(rx.State):
         self.mensaje_dibujo_sector = ""
 
     @rx.event
-    def crear_sector_dibujado(self):
+    async def crear_sector_dibujado(self):
         vertices = [
             {"x": int(punto["x"]), "y": int(punto["y"])}
             for punto in self.vertices_sector_en_edicion
@@ -1473,16 +1731,24 @@ class DashboardState(rx.State):
             return
 
         if self.sector_id_redimensionar:
+            auth = await self.get_state(AuthState)
+            if auth._usuario_id is None:
+                return rx.redirect("/login")
             try:
-                self.sectores = reemplazar_geometria_sector(
-                    self.sectores,
-                    self.parcela_id_seleccionada,
-                    self.sector_id_redimensionar,
-                    vertices,
-                    contorno,
+                await asyncio.to_thread(
+                    consultas.actualizar_contorno_sector,
+                    auth._usuario_id,
+                    int(self.sector_id_redimensionar),
+                    [[float(punto["x"]), float(punto["y"])] for punto in vertices],
                 )
-            except ValueError as error:
+            except (ValueError, PermissionError) as error:
                 self.error_dibujo_sector = str(error)
+                return
+            except SQLAlchemyError:
+                logger.exception("No se pudo guardar el nuevo contorno del sector.")
+                self.error_dibujo_sector = (
+                    "No se pudo guardar el sector. Comprueba la conexión e inténtalo de nuevo."
+                )
                 return
 
             self.sector_id_seleccionado = self.sector_id_redimensionar
@@ -1491,8 +1757,9 @@ class DashboardState(rx.State):
             self.vertices_sector_en_edicion = []
             self.error_dibujo_sector = ""
             self.mensaje_dibujo_sector = (
-                "Sector redimensionado en esta maqueta; se conservan sus datos."
+                "Contorno guardado; se conservan el cultivo y los sensores."
             )
+            await self._recargar_datos(auth._usuario_id)
             return rx.redirect(f"/parcelas/{self.parcela_id_seleccionada}")
 
         sector_id = str(
@@ -1535,7 +1802,7 @@ class DashboardState(rx.State):
         self.mensaje_dibujo_sector = f"{nuevo['name']} añadido al plano."
 
     @rx.event
-    def terminar_dibujo_sectores(self):
+    async def terminar_dibujo_sectores(self):
         if not self.modo_dibujo_sectores:
             return
         if self.sector_id_redimensionar:
@@ -1558,16 +1825,36 @@ class DashboardState(rx.State):
         ):
             self.error_dibujo_sector = "Los sectores dibujados no pertenecen a esta parcela."
             return
+        auth = await self.get_state(AuthState)
+        if auth._usuario_id is None:
+            return rx.redirect("/login")
         try:
-            self.sectores = agregar_sectores_a_parcela(
-                self.sectores,
-                parcela_id,
-                self.sectores_dibujados_temporales,
+            creados = await asyncio.to_thread(
+                consultas.crear_sectores_dibujados,
+                auth._usuario_id,
+                int(parcela_id),
+                [
+                    (
+                        sector["name"],
+                        [[x, y] for x, y in _vertices_css(sector["outline"])],
+                    )
+                    for sector in self.sectores_dibujados_temporales
+                ],
             )
-        except ValueError as error:
+        except (ValueError, PermissionError) as error:
             self.error_dibujo_sector = str(error)
             return
-        self.sector_id_seleccionado = self.sectores_dibujados_temporales[0]["id"]
+        except SQLAlchemyError:
+            logger.exception("No se pudieron guardar los sectores dibujados.")
+            self.error_dibujo_sector = (
+                "No se pudieron guardar los sectores. Comprueba la conexión e inténtalo de nuevo."
+            )
+            return
+
+        if not creados or creados[0].id is None:
+            self.error_dibujo_sector = "La base de datos no devolvió los sectores guardados."
+            return
+        self.sector_id_seleccionado = str(creados[0].id)
         self.sector_abierto = False
         self.modo_dibujo_sectores = False
         self.vertices_sector_en_edicion = []
@@ -1575,6 +1862,7 @@ class DashboardState(rx.State):
         self.sector_id_redimensionar = ""
         self.error_dibujo_sector = ""
         self.mensaje_dibujo_sector = ""
+        await self._recargar_datos(auth._usuario_id)
         return rx.redirect(f"/parcelas/{parcela_id}")
 
     @rx.event
@@ -1608,18 +1896,28 @@ class DashboardState(rx.State):
         self.parcela_id_pendiente_eliminar = ""
 
     @rx.event
-    def confirmar_eliminacion_parcela(self):
+    async def confirmar_eliminacion_parcela(self):
+        auth = await self.get_state(AuthState)
+        if auth._usuario_id is None:
+            return rx.redirect("/login")
         eliminar_seleccionada = (
             self.parcela_id_seleccionada == self.parcela_id_pendiente_eliminar
         )
         try:
-            self.parcelas, self.sectores = eliminar_parcela_de_datos(
-                self.parcelas,
-                self.sectores,
-                self.parcela_id_pendiente_eliminar,
+            await asyncio.to_thread(
+                consultas.eliminar_parcela,
+                auth._usuario_id,
+                int(self.parcela_id_pendiente_eliminar),
             )
-        except ValueError as error:
+        except (ValueError, PermissionError) as error:
             self.error_formulario = str(error)
+            self.parcela_id_pendiente_eliminar = ""
+            return
+        except SQLAlchemyError:
+            logger.exception("No se pudo eliminar la parcela.")
+            self.error_formulario = (
+                "No se pudo eliminar la parcela. Comprueba la conexión e inténtalo de nuevo."
+            )
             self.parcela_id_pendiente_eliminar = ""
             return
 
@@ -1628,7 +1926,8 @@ class DashboardState(rx.State):
             self.sector_id_seleccionado = ""
             self.sector_abierto = False
         self.parcela_id_pendiente_eliminar = ""
-        self.mensaje_formulario = "Parcela eliminada de esta maqueta."
+        self.mensaje_formulario = "Parcela eliminada."
+        await self._recargar_datos(auth._usuario_id)
         if eliminar_seleccionada:
             return rx.redirect("/")
 
@@ -1649,22 +1948,33 @@ class DashboardState(rx.State):
         self.sector_id_pendiente_eliminar = ""
 
     @rx.event
-    def confirmar_eliminacion_sector(self):
+    async def confirmar_eliminacion_sector(self):
+        auth = await self.get_state(AuthState)
+        if auth._usuario_id is None:
+            return rx.redirect("/login")
         sector_id = self.sector_id_pendiente_eliminar
         volver_a_parcela = (
             self.sector_abierto and self.sector_id_seleccionado == sector_id
         )
         try:
-            self.sectores = eliminar_sector_de_datos(
-                self.sectores,
-                self.parcela_id_seleccionada,
-                sector_id,
+            await asyncio.to_thread(
+                consultas.eliminar_sector,
+                auth._usuario_id,
+                int(sector_id),
             )
-        except ValueError as error:
+        except (ValueError, PermissionError) as error:
             self.mensaje_sensor = str(error)
             self.sector_id_pendiente_eliminar = ""
             return
+        except SQLAlchemyError:
+            logger.exception("No se pudo eliminar el sector.")
+            self.mensaje_sensor = (
+                "No se pudo eliminar el sector. Comprueba la conexión e inténtalo de nuevo."
+            )
+            self.sector_id_pendiente_eliminar = ""
+            return
 
+        await self._recargar_datos(auth._usuario_id)
         sectores_restantes = [
             sector
             for sector in self.sectores
@@ -1675,7 +1985,7 @@ class DashboardState(rx.State):
         )
         self.sector_abierto = False
         self.sector_id_pendiente_eliminar = ""
-        self.mensaje_sensor = "Sector eliminado de esta maqueta."
+        self.mensaje_sensor = "Sector eliminado."
         if volver_a_parcela:
             return rx.redirect(f"/parcelas/{self.parcela_id_seleccionada}")
 
@@ -1833,6 +2143,7 @@ class DashboardState(rx.State):
                 {"x": int(punto["x"]), "y": int(punto["y"])}
                 for punto in self.vertices_nueva_parcela
             ],
+            tipo_parcela=self.tipo_parcela_nueva,
         )
         if error:
             self.error_formulario = error
@@ -1882,7 +2193,7 @@ class DashboardState(rx.State):
         return rx.redirect(f"/parcelas/{self.parcela_id_seleccionada}")
 
     @rx.event
-    def crear_parcela(self, opcion_sectores: str):
+    async def crear_parcela(self, opcion_sectores: str):
         nombre = self.nuevo_nombre.strip()
         municipio = self.nuevo_municipio.strip()
         provincia = self.nueva_provincia.strip()
@@ -1899,49 +2210,60 @@ class DashboardState(rx.State):
                 self.nueva_area,
                 vertices,
                 opcion_sectores,
+                self.tipo_parcela_nueva,
             )
             if error:
                 self.error_formulario = error
                 self.mensaje_formulario = ""
                 return
         area = float(self.nueva_area)
-
-        parcela_id = str(max((int(p["id"]) for p in self.parcelas), default=0) + 1)
+        auth = await self.get_state(AuthState)
+        if auth._usuario_id is None:
+            return rx.redirect("/login")
+        tipo = (
+            "indoor"
+            if self.tipo_parcela_nueva == "Interior (invernadero)"
+            else "outdoor"
+        )
         try:
-            parcela = _crear_parcela_dibujada(
-                parcela_id,
+            parcela = await asyncio.to_thread(
+                consultas.crear_parcela,
+                auth._usuario_id,
                 nombre,
+                tipo,
                 area,
-                vertices,
+                "drawn",
                 municipio,
                 provincia,
+                [[float(punto["x"]), float(punto["y"])] for punto in vertices],
+                opcion_sectores == OPCION_SECTOR_UNICO,
             )
-        except ValueError as error:
+        except (ValueError, PermissionError) as error:
             self.error_formulario = str(error)
             self.mensaje_formulario = ""
             return
-        self.parcelas = [*self.parcelas, parcela]
-        if opcion_sectores == OPCION_SECTOR_UNICO:
-            sector_id = str(max((int(s["id"]) for s in self.sectores), default=0) + 1)
-            nuevo_sector = _crear_sector_inicial_parcela(
-                sector_id,
-                parcela_id,
-                vertices,
-                opcion_sectores,
+        except SQLAlchemyError:
+            logger.exception("No se pudo guardar la parcela.")
+            self.error_formulario = (
+                "No se pudo guardar la parcela. Comprueba la conexión e inténtalo de nuevo."
             )
-            if nuevo_sector is not None:
-                self.sectores = [*self.sectores, nuevo_sector]
+            self.mensaje_formulario = ""
+            return
+        if parcela.id is None:
+            self.error_formulario = "La base de datos no devolvió la parcela creada."
+            return
+        parcela_id = str(parcela.id)
+        await self._recargar_datos(auth._usuario_id)
         self.nuevo_nombre = ""
         self.nueva_area = ""
         self.nuevo_municipio = ""
         self.nueva_provincia = ""
+        self.tipo_parcela_nueva = "Exterior (campo)"
         self.paso_creacion_parcela = 1
         self.error_formulario = ""
         self.vertices_nueva_parcela = []
         if opcion_sectores == OPCION_SECTOR_UNICO:
-            self.mensaje_formulario = (
-                f"Parcela «{nombre}» añadida a esta maqueta con un único sector."
-            )
+            self.mensaje_formulario = f"Parcela «{nombre}» guardada con un sector."
             self.creando_parcela = False
             return rx.redirect("/")
 
@@ -1966,7 +2288,7 @@ class DashboardState(rx.State):
         return rx.redirect(f"/dibujar-sectores/{parcela_id}")
 
     @rx.event
-    def dividir_sector(self, orientacion: str):
+    async def dividir_sector(self, orientacion: str):
         if orientacion not in ("vertical", "horizontal"):
             self.mensaje_sensor = "Elige una división vertical u horizontal."
             return
@@ -1975,39 +2297,70 @@ class DashboardState(rx.State):
             self.mensaje_sensor = "Selecciona un sector antes de dividirlo."
             return
 
-        sector_id = str(max((int(s["id"]) for s in self.sectores), default=0) + 1)
-        existente, nuevo = dividir_sector(sector, orientacion)
-        nuevo["id"] = sector_id
-        nuevo["name"] = f"Sector {len(self.sectores_parcela) + 1}"
-
-        # La división conserva el cultivo, pero el sector nuevo necesita sus propios sensores.
-        self.sectores = [
-            existente if item["id"] == sector["id"] else item
-            for item in self.sectores
-        ]
-        self.sectores = [*self.sectores, nuevo]
-        self.sector_id_seleccionado = sector_id
+        auth = await self.get_state(AuthState)
+        if auth._usuario_id is None:
+            return rx.redirect("/login")
+        try:
+            _, nuevo = await asyncio.to_thread(
+                consultas.dividir_sector,
+                auth._usuario_id,
+                int(sector["id"]),
+                orientacion,
+            )
+        except (ValueError, PermissionError) as error:
+            self.mensaje_sensor = str(error)
+            return
+        except SQLAlchemyError:
+            logger.exception("No se pudo dividir el sector.")
+            self.mensaje_sensor = (
+                "No se pudo dividir el sector. Comprueba la conexión e inténtalo de nuevo."
+            )
+            return
+        if nuevo.id is None:
+            self.mensaje_sensor = "La base de datos no devolvió el sector creado."
+            return
+        await self._recargar_datos(auth._usuario_id)
+        self.sector_id_seleccionado = str(nuevo.id)
         self.sector_abierto = True
         self.mensaje_sensor = "Sector creado; añade sus sensores para ver lecturas."
 
     @rx.event
-    def cambiar_cultivo(self, cultivo: str):
-        if cultivo not in CULTIVOS:
+    async def cambiar_cultivo(self, cultivo: str):
+        if cultivo not in self.opciones_cultivo:
             self.mensaje_sensor = "Selecciona un cultivo válido."
             return
-        self.sectores = [
-            {
-                **sector,
-                "crop": cultivo,
-                "crop_icon": CULTIVOS[cultivo],
-            }
-            if sector["id"] == self.sector_id_seleccionado
-            else sector
-            for sector in self.sectores
-        ]
+        cultivo_id = next(
+            (
+                int(opcion["id"])
+                for opcion in self.cultivos_disponibles
+                if opcion["name"] == cultivo
+            ),
+            None,
+        )
+        auth = await self.get_state(AuthState)
+        if auth._usuario_id is None:
+            return rx.redirect("/login")
+        try:
+            await asyncio.to_thread(
+                consultas.cambiar_cultivo,
+                auth._usuario_id,
+                int(self.sector_id_seleccionado),
+                cultivo_id,
+            )
+        except (ValueError, PermissionError) as error:
+            self.mensaje_sensor = str(error)
+            return
+        except SQLAlchemyError:
+            logger.exception("No se pudo guardar el cultivo del sector.")
+            self.mensaje_sensor = (
+                "No se pudo guardar el cultivo. Comprueba la conexión e inténtalo de nuevo."
+            )
+            return
+        await self._recargar_datos(auth._usuario_id)
+        self.mensaje_sensor = "Cultivo guardado."
 
     @rx.event
-    def agregar_sensor(self, tipo: str):
+    async def agregar_sensor(self, tipo: str):
         tipo = next(
             (clave for clave, nombre, *_ in SENSORES if nombre == tipo),
             tipo,
@@ -2022,14 +2375,24 @@ class DashboardState(rx.State):
             self.mensaje_sensor = "Ese sector ya tiene este tipo de sensor."
             return
 
-        self.sectores = [
-            {
-                **sector,
-                f"has_{tipo}": "yes",
-                tipo: "",
-            }
-            if sector["id"] == self.sector_id_seleccionado
-            else sector
-            for sector in self.sectores
-        ]
-        self.mensaje_sensor = "Sensor añadido a la maqueta; todavía no tiene lecturas."
+        auth = await self.get_state(AuthState)
+        if auth._usuario_id is None:
+            return rx.redirect("/login")
+        try:
+            await asyncio.to_thread(
+                consultas.crear_sensor,
+                auth._usuario_id,
+                int(self.sector_id_seleccionado),
+                tipo,
+            )
+        except (ValueError, PermissionError) as error:
+            self.mensaje_sensor = str(error)
+            return
+        except SQLAlchemyError:
+            logger.exception("No se pudo guardar el sensor.")
+            self.mensaje_sensor = (
+                "No se pudo guardar el sensor. Comprueba la conexión e inténtalo de nuevo."
+            )
+            return
+        await self._recargar_datos(auth._usuario_id)
+        self.mensaje_sensor = "Sensor guardado; aparecerá sin lectura hasta que envíe datos."
