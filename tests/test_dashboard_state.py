@@ -1,17 +1,21 @@
+import json
 import math
 from datetime import datetime, timezone
+from pathlib import Path
 
 import pytest
 from sqlmodel import Session
 
 from agrotechEFA2026.db.models import Alert, Sensor, SensorData, Sector
 from agrotechEFA2026.state.dashboard_state import (
+    CULTIVOS,
     _crear_parcela_dibujada,
     _crear_parcelas_demo,
     _crear_notificaciones_demo,
     _crear_sectores_demo,
     _cargar_datos_usuario,
     _iconos_cultivo_parcela,
+    _nombre_cultivo,
     _agrupar_parcelas_por_ubicacion,
     _analizar_ruta_navegacion,
     _punto_en_poligono,
@@ -258,6 +262,28 @@ def test_iconos_de_parcela_representan_sus_cultivos_y_rellenan_seis_espacios():
         "🍅",
         "🥑",
     ]
+
+
+def test_arandano_usa_un_icono_compatible_en_la_parcela():
+    sectores = [{"parcel_id": "1", "crop": "Arándano"}]
+
+    assert _iconos_cultivo_parcela("1", sectores) == ["🍇"] * 6
+
+
+def test_todos_los_cultivos_del_dataset_tienen_icono():
+    dataset = json.loads(
+        (Path(__file__).resolve().parents[1] / "data" / "tablas" / "cultivos_rangos_demo.json").read_text(
+            encoding="utf-8"
+        )
+    )
+
+    sin_icono = [
+        cultivo["name"]
+        for cultivo in dataset["crops"]
+        if _nombre_cultivo(cultivo["name"]) not in CULTIVOS
+    ]
+
+    assert sin_icono == []
 
 
 def test_iconos_de_parcela_sin_cultivo_activado_mantienen_el_fallback():
