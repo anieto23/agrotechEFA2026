@@ -23,8 +23,15 @@ Lo que llega fuera del rango válido se rechaza con `422`.
 | `light` | `lx` | 0 a 120000 |
 | `ph` | `pH` | 0 a 14 (escala de medición; no es un óptimo de cultivo) |
 
-El pH no tiene rangos óptimos por cultivo hasta que haya una fuente agronómica fiable.
-Sin un umbral configurado, la lectura queda en estado `no_range` y no genera una alerta.
+Los rangos cargados desde el PDF de los 100 cultivos son **solo de demostración y no están
+contrastados**; `source` lo indica en cada fila. No deben presentarse como recomendaciones
+agronómicas. En particular, su humedad del suelo está expresada como `% CC` (porcentaje de
+capacidad de campo) y no equivale a la escala del sensor actual. El pH y las demás magnitudes
+de esa tabla tampoco se han validado con personal técnico. Sin un umbral configurado, la lectura
+queda en estado `no_range` y no genera una alerta.
+Por esa diferencia de unidades, los rangos de `soil_moisture` con `% CC` se guardan y se
+muestran como referencia, pero no se usan para evaluar alertas; sí se respetan los umbrales
+definidos directamente en el sensor.
 
 ## Tablas
 `PK` = clave primaria, `FK` = referencia a otra tabla. Todas tienen `id` (int, PK).
@@ -147,7 +154,21 @@ except (ValueError, PermissionError) as error:
 - 2 usuarios: un agricultor y un técnico (contraseñas de prueba en `.env.example`, guardadas con hash).
 - 3 parcelas, como en el simulador: «Invernadero tomates» (`indoor`), «Aguacates» y «Mangos» (`outdoor`).
 - 1 sector por parcela (la ocupa entera) con 5 sensores. Se conservan los ids existentes: sensores de temperatura, aire, suelo y luz usan 1-12 como antes; pH usa 13, 14 y 15 para las parcelas 1, 2 y 3.
-- Cultivos: tomate, aguacate, mango y chirimoya. **Los rangos óptimos se rellenan cuando tengamos fuentes fiables** (profesorado de agraria, FAO, La Palma). Hasta entonces se marcan con `source = "PENDIENTE"` y la interfaz lo indica.
+- Cultivos iniciales: tomate, aguacate, mango y chirimoya. El seed no instala rangos.
+
+### Dataset de rangos de demostración
+El archivo `data/tablas/cultivos_rangos_demo.json` reproduce los cuatro valores del PDF de los
+100 cultivos (pH, temperatura, humedad ambiental y humedad del suelo). Se puede cargar con
+`python -m agrotechEFA2026.db.cargar_rangos_demo`. La operación es repetible: crea los cultivos
+que faltan y añade rangos ausentes, pero no sustituye rangos existentes. El resultado tiene
+los 100 cultivos del PDF más la chirimoya del seed; se añaden hasta 400 rangos, según los que
+ya hubiera en la base.
+
+**Aviso:** estos valores son `DEMO, NO CONTRASTADO` y no son recomendaciones agronómicas.
+La humedad del suelo del PDF está en `% CC` (capacidad de campo) y no se puede comparar
+directamente con la escala actual del sensor. El código de carga registra esta advertencia en
+el `source` de cada rango. Hay que validar los datos con personal técnico antes de usarlos en
+una explotación real.
 
 ## Pendiente de decidir en el grupo
 1. ¿Basta con el reparto «agricultor actúa, técnico solo mira», o hace falta un administrador?

@@ -3,6 +3,9 @@
 Registro de cómo ha ido creciendo el proyecto, como piden las bases del reto. Lo más reciente, arriba.
 **Cada PR añade aquí una línea** (fecha, quién, qué y número de PR). El detalle está en el historial de GitHub.
 
+## 3-dic-2026
+- **anieto23 (B, panel):** carga opcional e idempotente de los 100 rangos del PDF para la demo; quedan marcados como no contrastados. La humedad del suelo (% CC) se conserva como referencia, pero no se compara con el sensor para evitar avisos falsos.
+
 ## 1-dic-2026
 - **efapro (A, datos):** la app puede usar una base PostgreSQL de Supabase con solo poner su URL en el `.env` (comprobado que las migraciones se traducen bien a PostgreSQL); se apuntan las tareas pendientes para la entrega: crear usuario, menú del usuario con foto, campana de avisos y simulador.
 

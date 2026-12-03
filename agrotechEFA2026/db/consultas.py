@@ -199,6 +199,9 @@ def limites_sensor(s: Session, sensor: Sensor, sector: Sector) -> tuple[Optional
         rango = s.exec(
             select(CropRange).where(CropRange.crop_id == sector.crop_id, CropRange.type == sensor.type)
         ).first()
+    # La humedad del PDF está en % de capacidad de campo, no en la escala del sensor.
+    if rango and sensor.type == "soil_moisture" and "% CC" in rango.source:
+        rango = None
     minimo = sensor.threshold_low if sensor.threshold_low is not None else (rango.optimal_min if rango else None)
     maximo = sensor.threshold_high if sensor.threshold_high is not None else (rango.optimal_max if rango else None)
     return minimo, maximo
