@@ -1354,6 +1354,8 @@ class DashboardState(rx.State):
 
     tipo_sensor_nuevo: str = "Temperatura"
     mensaje_sensor: str = ""
+    clave_aparato: str = ""
+    mensaje_aparato: str = ""
     error_datos: str = ""
     datos_cargando: bool = False
 
@@ -2460,6 +2462,41 @@ class DashboardState(rx.State):
             return
         await self._recargar_datos(auth._usuario_id)
         self.mensaje_sensor = "Cultivo guardado."
+
+    @rx.event
+    def actualizar_clave_aparato(self, valor: str):
+        self.clave_aparato = valor
+
+    @rx.event
+    async def conectar_aparato(self):
+        """Guarda en el sector la clave que muestra el aparato (p. ej. scripts/sensor_manual.py)."""
+        if not self.sector_seleccionado:
+            self.mensaje_aparato = "Selecciona un sector antes de conectar el aparato."
+            return
+        auth = await self.get_state(AuthState)
+        if auth._usuario_id is None:
+            return rx.redirect("/login")
+        try:
+            await asyncio.to_thread(
+                consultas.vincular_aparato,
+                auth._usuario_id,
+                int(self.sector_id_seleccionado),
+                self.clave_aparato,
+            )
+        except (ValueError, PermissionError) as error:
+            self.mensaje_aparato = str(error)
+            return
+        except SQLAlchemyError:
+            logger.exception("No se pudo conectar el aparato.")
+            self.mensaje_aparato = (
+                "No se pudo conectar el aparato. Comprueba la conexión e inténtalo de nuevo."
+            )
+            return
+        self.clave_aparato = ""
+        self.mensaje_aparato = (
+            "Aparato conectado: ya puede enviar las medidas de este sector. "
+            "La clave anterior ha dejado de valer."
+        )
 
     @rx.event
     async def agregar_sensor(self, tipo: str):

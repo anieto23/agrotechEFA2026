@@ -101,7 +101,7 @@ def test_carga_rangos_demo_es_idempotente_y_no_pisa_datos(s, claves):
         )
     ).one()
     assert "DEMO, NO CONTRASTADO" in humedad_suelo.source
-    assert "% CC" in humedad_suelo.source
+    assert "capacidad de campo" in humedad_suelo.source
 
     assert cargar_rangos_demo(s) == (0, 0)
     s.commit()
@@ -171,3 +171,25 @@ def test_url_de_supabase_usa_psycopg(url):
 def test_otras_url_no_se_tocan():
     for url in ("sqlite:///agrotech.db", "postgresql+psycopg://u:c@h/db", "mysql+pymysql://u:c@h/db"):
         assert normalizar_url(url) == url
+
+
+def test_carga_rangos_demo_actualiza_solo_la_nota_de_sus_rangos(s, claves):
+    cargar_rangos_demo(s)
+    s.commit()
+    tomate = next(c for c in s.exec(select(Crop)) if c.name == "tomate")
+    suelo = s.exec(
+        select(CropRange).where(CropRange.crop_id == tomate.id, CropRange.type == "soil_moisture")
+    ).one()
+    valores = (suelo.optimal_min, suelo.optimal_max)
+    suelo.source = "DEMO, NO CONTRASTADO; nota antigua"
+    ajeno = CropRange(crop_id=tomate.id, type="light", optimal_min=1, optimal_max=2, source="otra fuente")
+    s.add_all([suelo, ajeno])
+    s.commit()
+
+    assert cargar_rangos_demo(s) == (0, 0)
+    s.commit()
+    s.refresh(suelo)
+    s.refresh(ajeno)
+    assert "capacidad de campo" in suelo.source
+    assert (suelo.optimal_min, suelo.optimal_max) == valores
+    assert ajeno.source == "otra fuente"

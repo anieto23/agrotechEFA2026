@@ -32,9 +32,16 @@ El GPIO34 solo es de entrada y admite ADC aunque el WiFi esté activo (no uses G
 4. La clave del sector sale de `claves_demo.json` (tras `python -m agrotechEFA2026.db.seed`). No la subas a git.
 
 ## Calibrar el suelo (obligatorio, sin esto el dato no vale)
-1. Sensor **al aire**: anotar `suelo.read_u16()` en el REPL → `SUELO_AIRE` (= 0 %).
-2. Sensor metido hasta la raya en un **vaso de agua**: → `SUELO_AGUA` (= 100 %).
-3. Guardar los dos números en `config.py`. El firmware hace la media de 5 lecturas para filtrar picos.
+La humedad del suelo se da en **% de capacidad de campo** (CC), la misma escala que la tabla de
+cultivos: 0 % es tierra seca y 100 % es la tierra con toda el agua que puede retener. Así la
+app compara la lectura con el óptimo del cultivo sin convertir nada. Se calibra con la tierra
+de la propia maceta o parcela:
+1. **Tierra seca** (secada al aire varios días): clavar el sensor hasta la raya y anotar
+   `suelo.read_u16()` en el REPL → `SUELO_SECO` (= 0 %).
+2. **Tierra a capacidad de campo:** regarla hasta que el agua salga por abajo, tapar para que no
+   se evapore y esperar a que deje de escurrir (unas 24 h en maceta) → `SUELO_CC` (= 100 %).
+3. Guardar los dos números en `config.py`. El firmware hace la media de 5 lecturas para filtrar
+   picos. Justo después de regar puede pasar de 100 %: se recorta a 100.
 
 ## Si algo falla
 - **El WiFi de clase bloquea el ESP32:** usar el punto de acceso del móvil (cambiar `WIFI_SSID`/`WIFI_PASS`). El firmware guarda hasta 200 lecturas y las envía al volver.

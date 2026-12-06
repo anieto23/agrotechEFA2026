@@ -354,18 +354,19 @@ def test_ultimas_lecturas_compara_con_umbral_y_optimo(motor):
         SensorData(sensor_id=1, timestamp=AHORA, value=35),  # temperatura
         # Óptimo de prueba para el tomate del invernadero; no es un dato agronómico
         CropRange(crop_id=_cultivo(motor, "tomate"), type="temperature", optimal_min=15, optimal_max=30, source="test"),
-        # El % CC del dataset demo no se debe comparar con la escala del sensor de suelo.
+        # Sensor y tabla van en % de capacidad de campo: el máximo sale del cultivo
         CropRange(
             crop_id=_cultivo(motor, "tomate"),
             type="soil_moisture",
             optimal_min=55,
             optimal_max=80,
-            source="DEMO, NO CONTRASTADO; % CC",
+            source="test; % de capacidad de campo",
         ),
     )
     estados = {e.sensor_id: e for e in c.ultimas_lecturas(AGRICULTOR, INVERNADERO)}
     suelo = estados[SUELO_INVERNADERO]
-    assert (suelo.value, suelo.optimal_min, suelo.optimal_max, suelo.status) == (31.5, 40, None, "low")
+    # El umbral propio del sensor (40) manda sobre el mínimo del cultivo (55)
+    assert (suelo.value, suelo.optimal_min, suelo.optimal_max, suelo.status) == (31.5, 40, 80, "low")
     temperatura = estados[1]
     assert (temperatura.optimal_max, temperatura.status) == (30, "high")
 

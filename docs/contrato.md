@@ -25,13 +25,12 @@ Lo que llega fuera del rango válido se rechaza con `422`.
 
 Los rangos cargados desde el PDF de los 100 cultivos son **solo de demostración y no están
 contrastados**; `source` lo indica en cada fila. No deben presentarse como recomendaciones
-agronómicas. En particular, su humedad del suelo está expresada como `% CC` (porcentaje de
-capacidad de campo) y no equivale a la escala del sensor actual. El pH y las demás magnitudes
-de esa tabla tampoco se han validado con personal técnico. Sin un umbral configurado, la lectura
-queda en estado `no_range` y no genera una alerta.
-Por esa diferencia de unidades, los rangos de `soil_moisture` con `% CC` se guardan y se
-muestran como referencia, pero no se usan para evaluar alertas; sí se respetan los umbrales
-definidos directamente en el sensor.
+agronómicas. El pH y las demás magnitudes de esa tabla no se han validado con personal técnico.
+Sin rango ni umbral configurado, la lectura queda en estado `no_range` y no genera una alerta.
+**`soil_moisture` va en % de capacidad de campo** (0 % tierra seca, 100 % la máxima agua que
+retiene), igual que la tabla de cultivos: el sensor se calibra así (`docs/hardware.md`) y la
+lectura se compara directamente con el óptimo del cultivo. Los umbrales definidos en el
+sensor mandan sobre los del cultivo.
 
 ## Tablas
 `PK` = clave primaria, `FK` = referencia a otra tabla. Todas tienen `id` (int, PK).
@@ -77,6 +76,7 @@ Auth: `Authorization: Bearer <token>` salvo donde se indica.
 | `GET /parcels/{id}` | farmer, technician | Parcela con sus sectores, sensores y última lectura |
 | `GET /parcels/{id}/sensors` | farmer, technician | Sensores de la parcela (lista plana, como en las bases) |
 | `POST /sensors/{sensor_id}/data` | aparato (cabecera `X-API-Key`, sin token) | Guarda una lectura y evalúa las alertas |
+| `GET /device` | aparato (`X-API-Key`) | `{parcel_name, sector_name, sensors: [{sensor_id, type, unit}]}`: a qué sensores puede enviar. `401` si la clave no está conectada |
 | `GET /sensors/{sensor_id}/data?from=&to=&limit=` | farmer, technician | Histórico (`limit` por defecto 500, máximo 5000) |
 | `GET /dashboard` | farmer, technician | Última lectura por sensor, estado frente al óptimo y alertas sin leer |
 | `GET /crops` | farmer, technician | Cultivos con sus rangos óptimos |
@@ -126,6 +126,7 @@ eliminar_sector(usuario_id: int, sector_id: int) -> None   # borra también sens
 dividir_sector(usuario_id: int, sector_id: int, orientacion: str) -> tuple[Sector, Sector]   # "vertical" | "horizontal"; (el de antes, el nuevo)
 cambiar_cultivo(usuario_id: int, sector_id: int, cultivo_id: int | None) -> Sector   # None = sin cultivo
 generar_clave_sector(usuario_id: int, sector_id: int) -> str   # clave para el aparato; se muestra una vez y anula la anterior
+vincular_aparato(usuario_id: int, sector_id: int, clave: str) -> None   # al revés: el aparato trae su clave (20-200 caracteres A-Z a-z 0-9 _ -) y se guarda su hash; anula la anterior
 crear_sensor(usuario_id: int, sector_id: int, tipo: str, umbral_bajo: float | None, umbral_alto: float | None) -> Sensor
 ultimas_lecturas(usuario_id: int, parcela_id: int) -> list[EstadoSensor]   # valor + óptimo + status
 historico(usuario_id: int, sensor_id: int, desde: datetime, hasta: datetime, limite: int = 500) -> list[SensorData]
@@ -166,9 +167,9 @@ los 100 cultivos del PDF más la chirimoya del seed; se añaden hasta 400 rangos
 ya hubiera en la base.
 
 **Aviso:** estos valores son `DEMO, NO CONTRASTADO` y no son recomendaciones agronómicas.
-La humedad del suelo del PDF está en `% CC` (capacidad de campo) y no se puede comparar
-directamente con la escala actual del sensor. El código de carga registra esta advertencia en
-el `source` de cada rango. Hay que validar los datos con personal técnico antes de usarlos en
+La humedad del suelo del PDF está en % de capacidad de campo, la misma escala que el sensor
+calibrado. Al volver a cargar, solo se actualiza el texto de `source` de los rangos de este
+dataset, nunca sus valores. Hay que validar los datos con personal técnico antes de usarlos en
 una explotación real.
 
 ## Pendiente de decidir en el grupo

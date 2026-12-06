@@ -10,7 +10,7 @@ from typing import Optional
 from sqlmodel import Session, select
 
 from .consultas import evaluar_estado, limites_sensor
-from .models import TIPOS_MEDIDA, Alert, Sector, Sensor, SensorData
+from .models import TIPOS_MEDIDA, Alert, Parcel, Sector, Sensor, SensorData
 from .seguridad import hash_api_key
 from .session import sesion
 
@@ -31,6 +31,42 @@ class ClaveIncorrecta(Exception):
 
 class NoEncontrado(Exception):
     """El sensor no existe o está desactivado (HTTP 404)."""
+
+
+@dataclass
+class SensorDelAparato:
+    sensor_id: int
+    type: str
+    unit: str
+
+
+@dataclass
+class Aparato:
+    parcel_name: str
+    sector_name: str
+    sensors: list[SensorDelAparato]
+
+
+def aparato_por_clave(clave: str) -> Aparato:
+    """Sector y sensores activos a los que puede enviar un aparato con esa clave.
+
+    Así un aparato recién conectado sabe qué sensor_id usar sin que nadie se lo copie.
+    """
+    if not clave:
+        raise ClaveIncorrecta("Falta la clave del aparato.")
+    with sesion() as s:
+        sector = s.exec(select(Sector).where(Sector.api_key_hash == hash_api_key(clave))).first()
+        if sector is None or not sector.active:
+            raise ClaveIncorrecta("Esta clave no está conectada a ningún sector de Agrotech.")
+        parcela = s.get(Parcel, sector.parcel_id)
+        sensores = s.exec(
+            select(Sensor).where(Sensor.sector_id == sector.id, Sensor.active == True).order_by(Sensor.id)  # noqa: E712
+        ).all()
+        return Aparato(
+            parcel_name=parcela.name,
+            sector_name=sector.name,
+            sensors=[SensorDelAparato(sensor.id, sensor.type, sensor.unit) for sensor in sensores],
+        )
 
 
 @dataclass

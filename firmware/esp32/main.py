@@ -41,9 +41,9 @@ def hora_utc():
 
 
 def humedad_suelo():
-    """Media de 5 lecturas (filtra picos) pasada a % con la calibración."""
+    """Media de 5 lecturas (filtra picos) pasada a % de capacidad de campo con la calibración."""
     media = sum(suelo.read_u16() for _ in range(5)) / 5
-    pct = (config.SUELO_AIRE - media) * 100 / (config.SUELO_AIRE - config.SUELO_AGUA)
+    pct = (config.SUELO_SECO - media) * 100 / (config.SUELO_SECO - config.SUELO_CC)
     return round(min(100.0, max(0.0, pct)), 1)
 
 
