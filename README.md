@@ -58,6 +58,16 @@ iniciar sesión o registrar una cuenta nueva; los registros se crean con el rol 
 y las contraseñas se guardan con hash. Para empezar, también se pueden usar las cuentas de
 ejemplo creadas por `db.seed`.
 
+Los 100 cultivos con su pH y temperatura óptimos (FAO ECOCROP, con la ficha de cada uno como
+fuente):
+
+```bash
+python -m agrotechEFA2026.db.cargar_rangos
+```
+
+La humedad no tiene óptimo de cultivo con fuente: cada agricultor pone sus **límites de aviso** en
+el sector (dependen de su tierra). Sin límite, la medida se ve pero no avisa.
+
 Cada parcela se divide en **sectores** (zonas con su cultivo y como mucho un sensor de cada
 tipo). Si se dibuja a mano, guarda también su contorno.
 

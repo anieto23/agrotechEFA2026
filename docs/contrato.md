@@ -23,14 +23,16 @@ Lo que llega fuera del rango válido se rechaza con `422`.
 | `light` | `lx` | 0 a 120000 |
 | `ph` | `pH` | 0 a 14 (escala de medición; no es un óptimo de cultivo) |
 
-Los rangos cargados desde el PDF de los 100 cultivos son **solo de demostración y no están
-contrastados**; `source` lo indica en cada fila. No deben presentarse como recomendaciones
-agronómicas. El pH y las demás magnitudes de esa tabla no se han validado con personal técnico.
-Sin rango ni umbral configurado, la lectura queda en estado `no_range` y no genera una alerta.
+**De dónde salen los límites de aviso:**
+- **pH y temperatura:** óptimos de cada cultivo según **FAO ECOCROP** (`source` dice la ficha y su
+  código EcoPort). Son rangos amplios de buen crecimiento, no recomendaciones de un técnico.
+- **Humedad del aire y del suelo:** no hay óptimo de cultivo con fuente (depende de la tierra y el
+  clima de cada finca), así que **los pone el agricultor** en cada sensor desde el sector
+  («Límites de aviso»; función `cambiar_umbrales`). Los límites del sensor mandan sobre los del cultivo.
+- Sin rango ni límite, la lectura queda en `no_range`: se ve el valor pero no avisa.
+
 **`soil_moisture` va en % de capacidad de campo** (0 % tierra seca, 100 % la máxima agua que
-retiene), igual que la tabla de cultivos: el sensor se calibra así (`docs/hardware.md`) y la
-lectura se compara directamente con el óptimo del cultivo. Los umbrales definidos en el
-sensor mandan sobre los del cultivo.
+retiene): el sensor se calibra así (`docs/hardware.md`).
 
 ## Tablas
 `PK` = clave primaria, `FK` = referencia a otra tabla. Todas tienen `id` (int, PK).
@@ -158,19 +160,17 @@ except (ValueError, PermissionError) as error:
 - 1 sector por parcela (la ocupa entera) con 5 sensores. Se conservan los ids existentes: sensores de temperatura, aire, suelo y luz usan 1-12 como antes; pH usa 13, 14 y 15 para las parcelas 1, 2 y 3.
 - Cultivos iniciales: tomate, aguacate, mango y chirimoya. El seed no instala rangos.
 
-### Dataset de rangos de demostración
-El archivo `data/tablas/cultivos_rangos_demo.json` reproduce los cuatro valores del PDF de los
-100 cultivos (pH, temperatura, humedad ambiental y humedad del suelo). Se puede cargar con
-`python -m agrotechEFA2026.db.cargar_rangos_demo`. La operación es repetible: crea los cultivos
-que faltan y añade rangos ausentes, pero no sustituye rangos existentes. El resultado tiene
-los 100 cultivos del PDF más la chirimoya del seed; se añaden hasta 400 rangos, según los que
-ya hubiera en la base.
-
-**Aviso:** estos valores son `DEMO, NO CONTRASTADO` y no son recomendaciones agronómicas.
-La humedad del suelo del PDF está en % de capacidad de campo, la misma escala que el sensor
-calibrado. Al volver a cargar, solo se actualiza el texto de `source` de los rangos de este
-dataset, nunca sus valores. Hay que validar los datos con personal técnico antes de usarlos en
-una explotación real.
+### Los 100 cultivos con pH y temperatura de la FAO
+`data/tablas/cultivos_rangos_fao.json` tiene los 100 cultivos con más superficie en España (lista
+del grupo, superficies de MAPA ESYRCE) y, para cada uno, el pH (`PHOPMN`–`PHOPMX`) y la
+temperatura (`TOPMN`–`TOPMX`) óptimos de **FAO ECOCROP**, tomados de la copia completa que
+publica [OpenCLIM/ecocrop](https://github.com/OpenCLIM/ecocrop) (`EcoCrop_DB.csv`). 97 tienen
+ficha; mijo perla, triticale y champiñón no están en ECOCROP y quedan sin rangos. Se carga con
+`python -m agrotechEFA2026.db.cargar_rangos`: crea los cultivos que faltan, añade o pone al día
+los rangos que vienen de la FAO, **quita los de la tabla anterior sin fuente** (`DEMO, NO
+CONTRASTADO`, incluidas sus humedades) y no toca los rangos que haya puesto alguien a mano.
+Comparada con la tabla anterior, coincidían unos 30 valores, la mayoría se parecían y 7 eran
+muy distintos (p. ej. aguacate 18–26 ºC frente a 14–40 ºC de la FAO).
 
 ## Pendiente de decidir en el grupo
 1. ¿Basta con el reparto «agricultor actúa, técnico solo mira», o hace falta un administrador?
