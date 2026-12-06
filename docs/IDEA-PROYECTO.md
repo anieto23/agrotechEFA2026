@@ -63,6 +63,6 @@ Las tablas, la API y las funciones de `db/` están en **`docs/contrato.md`**. So
 | Qué | Detalle | Quién (orientativo) |
 |---|---|---|
 | La app va lenta | Cada pantalla tardaba unos 9 s con Supabase: hacía 158 consultas, una por cultivo y por sensor. **Hecho:** ahora son 11 de una vez (`consultas.datos_panel`), unos 0,7 s | A |
-| Contrastar los 100 cultivos | Los óptimos de `data/tablas/cultivos_rangos_demo.json` están marcados «DEMO, NO CONTRASTADO». Comprobar cada valor con una fuente concreta (FAO, IFAPA, MAPA…) y guardarla con el rango | A y quien hizo la tabla |
+| Contrastar los 100 cultivos | **Hecho:** pH y temperatura de FAO ECOCROP para 97 cultivos (`data/tablas/cultivos_rangos_fao.json`); las humedades sin fuente se quitan y el agricultor pone sus «Límites de aviso» en el sector | A |
 | Sensor manual | Programa que hace de aparato: genera su clave, se pega en el sector de Agrotech y se escriben a mano las medidas, que llegan a la app como las de un sensor real. **Hecho:** `scripts/sensor_manual.py` y «Conectar aparato» en el sector | A (API) y D (programa) |
 | La humedad no coincide | La humedad del suelo de la tabla está en % de capacidad de campo y el sensor medía otra escala. **Hecho:** el sensor se calibra en % de capacidad de campo (`docs/hardware.md`) y se compara con el cultivo; el simulador se mueve en el rango de cada cultivo | A y D |

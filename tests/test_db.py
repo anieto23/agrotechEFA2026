@@ -5,7 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, SQLModel, select
 
 from agrotechEFA2026.db import seed
-from agrotechEFA2026.db.cargar_rangos_demo import cargar_rangos_demo
+from agrotechEFA2026.db.cargar_rangos import Resumen, cargar_rangos
 from agrotechEFA2026.db.models import (
     ACCIONES_POR_TIPO,
     TIPOS_MEDIDA,
@@ -66,47 +66,32 @@ def test_seed_crea_lo_del_contrato(s, claves):
     assert s.exec(select(CropRange)).all() == []
 
 
-def test_carga_rangos_demo_es_idempotente_y_no_pisa_datos(s, claves):
+def _rango(s, cultivo_id, tipo):
+    return s.exec(select(CropRange).where(CropRange.crop_id == cultivo_id, CropRange.type == tipo)).first()
+
+
+def test_carga_rangos_fao_es_repetible_y_no_pisa_lo_puesto_a_mano(s, claves):
     tomate = next(c for c in s.exec(select(Crop)) if c.name == "tomate")
-    rango_existente = CropRange(
-        crop_id=tomate.id,
-        type="temperature",
-        optimal_min=17,
-        optimal_max=29,
-        source="configuración existente",
-    )
-    s.add(rango_existente)
+    s.add(CropRange(crop_id=tomate.id, type="temperature", optimal_min=17, optimal_max=29, source="técnico de la finca"))
     s.commit()
 
-    assert cargar_rangos_demo(s) == (97, 399)
+    resumen = cargar_rangos(s)
     s.commit()
+    # 100 cultivos del archivo (tomate, aguacate y mango ya estaban); 97 con ficha FAO, 2 rangos cada uno
+    assert resumen == Resumen(cultivos_nuevos=97, rangos_nuevos=193, rangos_actualizados=0, rangos_borrados=0)
     assert len(s.exec(select(Crop)).all()) == 101
-    assert len(s.exec(select(CropRange)).all()) == 400
+    assert len(s.exec(select(CropRange)).all()) == 194
+    assert {r.type for r in s.exec(select(CropRange))} == {"ph", "temperature"}  # sin humedades
 
-    rango_guardado = s.exec(
-        select(CropRange).where(
-            CropRange.crop_id == tomate.id,
-            CropRange.type == "temperature",
-        )
-    ).one()
-    assert (rango_guardado.optimal_min, rango_guardado.optimal_max, rango_guardado.source) == (
-        17,
-        29,
-        "configuración existente",
-    )
-    humedad_suelo = s.exec(
-        select(CropRange).where(
-            CropRange.crop_id == tomate.id,
-            CropRange.type == "soil_moisture",
-        )
-    ).one()
-    assert "DEMO, NO CONTRASTADO" in humedad_suelo.source
-    assert "capacidad de campo" in humedad_suelo.source
+    puesto_a_mano = _rango(s, tomate.id, "temperature")
+    assert (puesto_a_mano.optimal_min, puesto_a_mano.optimal_max, puesto_a_mano.source) == (17, 29, "técnico de la finca")
+    ph = _rango(s, tomate.id, "ph")
+    assert (ph.optimal_min, ph.optimal_max) == (5.5, 6.8)  # FAO ECOCROP, Lycopersicon esculentum
+    assert ph.source.startswith("FAO ECOCROP: Lycopersicon esculentum (EcoPort 1379)")
+    mijo = next(c for c in s.exec(select(Crop)) if c.name == "Mijo perla")
+    assert _rango(s, mijo.id, "ph") is None  # sin ficha en la FAO: sin rangos
 
-    assert cargar_rangos_demo(s) == (0, 0)
-    s.commit()
-    assert len(s.exec(select(CropRange)).all()) == 400
-
+    assert cargar_rangos(s) == Resumen()  # repetirlo no cambia nada
 
 def test_seed_no_guarda_secretos_en_claro(s, claves):
     for usuario in s.exec(select(User)):
@@ -173,23 +158,21 @@ def test_otras_url_no_se_tocan():
         assert normalizar_url(url) == url
 
 
-def test_carga_rangos_demo_actualiza_solo_la_nota_de_sus_rangos(s, claves):
-    cargar_rangos_demo(s)
-    s.commit()
+def test_carga_rangos_fao_sustituye_la_tabla_sin_contrastar(s, claves):
     tomate = next(c for c in s.exec(select(Crop)) if c.name == "tomate")
-    suelo = s.exec(
-        select(CropRange).where(CropRange.crop_id == tomate.id, CropRange.type == "soil_moisture")
-    ).one()
-    valores = (suelo.optimal_min, suelo.optimal_max)
-    suelo.source = "DEMO, NO CONTRASTADO; nota antigua"
-    ajeno = CropRange(crop_id=tomate.id, type="light", optimal_min=1, optimal_max=2, source="otra fuente")
-    s.add_all([suelo, ajeno])
+    sin_fuente = "DEMO, NO CONTRASTADO; docs/Base de Datos.pdf"
+    s.add_all([
+        CropRange(crop_id=tomate.id, type="ph", optimal_min=6.0, optimal_max=6.8, source=sin_fuente),
+        CropRange(crop_id=tomate.id, type="soil_moisture", optimal_min=65, optimal_max=80, source=sin_fuente),
+        CropRange(crop_id=tomate.id, type="light", optimal_min=1, optimal_max=2, source="otra fuente"),
+    ])
     s.commit()
 
-    assert cargar_rangos_demo(s) == (0, 0)
+    resumen = cargar_rangos(s)
     s.commit()
-    s.refresh(suelo)
-    s.refresh(ajeno)
-    assert "capacidad de campo" in suelo.source
-    assert (suelo.optimal_min, suelo.optimal_max) == valores
-    assert ajeno.source == "otra fuente"
+    assert (resumen.rangos_actualizados, resumen.rangos_borrados) == (1, 1)
+    ph = _rango(s, tomate.id, "ph")
+    assert (ph.optimal_min, ph.optimal_max) == (5.5, 6.8) and ph.source.startswith("FAO ECOCROP")
+    assert _rango(s, tomate.id, "soil_moisture") is None  # la humedad sin fuente se quita
+    assert _rango(s, tomate.id, "light").source == "otra fuente"  # lo ajeno no se toca
+

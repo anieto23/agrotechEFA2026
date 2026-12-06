@@ -9,6 +9,8 @@ from sqlmodel import Session
 from agrotechEFA2026.db.models import Alert, Sensor, SensorData, Sector
 from agrotechEFA2026.state.dashboard_state import (
     CULTIVOS,
+    leer_limite,
+    texto_limites,
     _crear_parcela_dibujada,
     _crear_parcelas_demo,
     _crear_notificaciones_demo,
@@ -272,7 +274,7 @@ def test_arandano_usa_un_icono_compatible_en_la_parcela():
 
 def test_todos_los_cultivos_del_dataset_tienen_icono():
     dataset = json.loads(
-        (Path(__file__).resolve().parents[1] / "data" / "tablas" / "cultivos_rangos_demo.json").read_text(
+        (Path(__file__).resolve().parents[1] / "data" / "tablas" / "cultivos_rangos_fao.json").read_text(
             encoding="utf-8"
         )
     )
@@ -903,3 +905,27 @@ def test_eliminar_sector_rechaza_sector_ausente_o_de_otra_parcela(
             parcela_id,
             sector_id,
         )
+
+
+@pytest.mark.parametrize(
+    "minimo, maximo, esperado",
+    [
+        (None, None, "Sin límite de aviso"),
+        (40, None, "Aviso por debajo de 40 %"),
+        (None, 85, "Aviso por encima de 85 %"),
+        (40, 85.5, "Aviso fuera de 40–85.5 %"),
+    ],
+)
+def test_texto_limites(minimo, maximo, esperado):
+    assert texto_limites(minimo, maximo, "%") == esperado
+
+
+@pytest.mark.parametrize("texto, valor", [("", None), ("  ", None), ("35", 35.0), ("21,5", 21.5)])
+def test_leer_limite(texto, valor):
+    assert leer_limite(texto) == valor
+
+
+@pytest.mark.parametrize("texto", ["mucho", "nan", "inf"])
+def test_leer_limite_rechaza_lo_que_no_es_numero(texto):
+    with pytest.raises(ValueError):
+        leer_limite(texto)

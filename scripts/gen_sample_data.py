@@ -39,8 +39,8 @@ class Parcela:
     nombre: str
     cultivo: str
     umbral_suelo: float  # por debajo de esto el sensor debería avisar
-    # Humedad del suelo buena para el cultivo, en % de capacidad de campo (la escala del sensor
-    # calibrado, ver docs/hardware.md). Valores de data/tablas/cultivos_rangos_demo.json.
+    # Riego simulado: el agricultor riega al bajar de suelo_min y llena hasta suelo_max, en % de
+    # capacidad de campo (la escala del sensor, ver docs/hardware.md). Son valores de ejemplo.
     suelo_min: float = 65.0
     suelo_max: float = 80.0
     dt_temp: float = 0.0  # grados extra (invernadero)
