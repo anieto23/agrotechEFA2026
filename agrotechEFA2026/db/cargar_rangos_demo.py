@@ -18,7 +18,11 @@ TIPOS_RANGO = ("ph", "temperature", "air_humidity", "soil_moisture")
 
 
 def cargar_rangos_demo(s: Session) -> tuple[int, int]:
-    """Añade cultivos y rangos ausentes sin modificar los que ya existen."""
+    """Añade cultivos y rangos ausentes sin modificar los valores de los que ya existen.
+
+    Solo actualiza el texto de la fuente de los rangos que cargó este mismo dataset, por si
+    ha cambiado la nota (p. ej. la escala de la humedad del suelo).
+    """
     datos = json.loads(ARCHIVO_DATOS.read_text(encoding="utf-8"))
     cultivos_existentes = {cultivo.name.casefold(): cultivo for cultivo in s.exec(select(Crop)).all()}
     nuevos_cultivos = 0
@@ -40,7 +44,7 @@ def cargar_rangos_demo(s: Session) -> tuple[int, int]:
 
     s.flush()
     rangos_existentes = {
-        (rango.crop_id, rango.type) for rango in s.exec(select(CropRange)).all()
+        (rango.crop_id, rango.type): rango for rango in s.exec(select(CropRange)).all()
     }
     nuevos_rangos = 0
     for cultivo, rangos in cultivos_dataset:
@@ -48,22 +52,25 @@ def cargar_rangos_demo(s: Session) -> tuple[int, int]:
             if tipo not in rangos:
                 raise ValueError(f"Falta el rango {tipo} para el cultivo {cultivo.name}")
             clave = (cultivo.id, tipo)
-            if clave in rangos_existentes:
-                continue
-            banda = rangos[tipo]
             fuente = f"{datos['status']}; {datos['source']} ({tipo})"
             if tipo == "soil_moisture":
                 fuente += f"; {datos['soil_moisture_note']}"
-            s.add(
-                CropRange(
-                    crop_id=cultivo.id,
-                    type=tipo,
-                    optimal_min=banda["min"],
-                    optimal_max=banda["max"],
-                    source=fuente,
-                )
+            existente = rangos_existentes.get(clave)
+            if existente is not None:
+                if existente.source.startswith(datos["status"]) and existente.source != fuente:
+                    existente.source = fuente
+                    s.add(existente)
+                continue
+            banda = rangos[tipo]
+            nuevo = CropRange(
+                crop_id=cultivo.id,
+                type=tipo,
+                optimal_min=banda["min"],
+                optimal_max=banda["max"],
+                source=fuente,
             )
-            rangos_existentes.add(clave)
+            s.add(nuevo)
+            rangos_existentes[clave] = nuevo
             nuevos_rangos += 1
 
     return nuevos_cultivos, nuevos_rangos

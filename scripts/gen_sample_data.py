@@ -39,6 +39,10 @@ class Parcela:
     nombre: str
     cultivo: str
     umbral_suelo: float  # por debajo de esto el sensor debería avisar
+    # Humedad del suelo buena para el cultivo, en % de capacidad de campo (la escala del sensor
+    # calibrado, ver docs/hardware.md). Valores de data/tablas/cultivos_rangos_demo.json.
+    suelo_min: float = 65.0
+    suelo_max: float = 80.0
     dt_temp: float = 0.0  # grados extra (invernadero)
     amp: float = 5.0  # oscilación diaria de temperatura
     luz: float = 1.0  # factor de luz (invernadero filtra)
@@ -47,7 +51,7 @@ class Parcela:
 PARCELAS = [
     Parcela(1, "Invernadero tomates", "tomate", 40.0, dt_temp=4.0, amp=8.0, luz=0.7),
     Parcela(2, "Aguacates", "aguacate", 35.0),
-    Parcela(3, "Mangos", "mango", 30.0),
+    Parcela(3, "Mangos", "mango", 30.0, suelo_min=45.0, suelo_max=70.0),
 ]
 
 
@@ -65,7 +69,7 @@ class Simulador:
         self.p = parcela
         self.rng = rng
         self.sequia = sequia
-        self.suelo = parcela.umbral_suelo + 8 if sequia else 62.0
+        self.suelo = parcela.umbral_suelo + 8 if sequia else (parcela.suelo_min + parcela.suelo_max) / 2
         self.ph = self.rng.uniform(6.0, 7.0)
         self.dia = None
         self.nubes = 1.0  # 1 = despejado
@@ -103,10 +107,10 @@ class Simulador:
             horas = (t - self.ultimo).total_seconds() / 3600
             ritmo = 0.25 * (1 + max(0.0, temp - 18) * 0.06) * (6 if self.sequia else 1)
             self.suelo = max(0.0, self.suelo - ritmo * horas)
-            # riego automático a las 7:00 si el suelo está cerca del mínimo
+            # riego automático a las 7:00 si el suelo se acerca al mínimo del cultivo
             if (not self.sequia and self.ultimo.hour < 7 <= t.hour
-                    and self.suelo < self.p.umbral_suelo + 10):
-                self.suelo = min(75.0, self.suelo + 30)
+                    and self.suelo < self.p.suelo_min + 2):
+                self.suelo = self.p.suelo_max
         self.ultimo = t
         aire = 95 - 2.0 * (temp - 10) + self.rng.gauss(0, 1.5) + (15 if self.llueve else 0)
         luz = self._luz(t) * self.rng.uniform(0.97, 1.03)

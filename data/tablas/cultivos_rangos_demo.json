@@ -1,7 +1,7 @@
 {
   "status": "DEMO, NO CONTRASTADO",
   "source": "docs/Base de Datos de los 100 Cultivos Más Plantados.md.pdf",
-  "soil_moisture_note": "Los valores del PDF son % CC; no equivalen a la escala del sensor actual.",
+  "soil_moisture_note": "En % de capacidad de campo, la escala del sensor de suelo calibrado (docs/hardware.md).",
   "crops": [
     {
       "id": 1,

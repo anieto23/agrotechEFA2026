@@ -223,9 +223,8 @@ def limites_sensor(
     if rangos is None:
         rangos = _rangos_de_cultivos(s, [sector.crop_id])
     rango = rangos.get((sector.crop_id, sensor.type))
-    # La humedad del PDF está en % de capacidad de campo, no en la escala del sensor.
-    if rango and sensor.type == "soil_moisture" and "% CC" in rango.source:
-        rango = None
+    # La humedad del suelo de la tabla y la del sensor van en % de capacidad de campo (el sensor
+    # se calibra así, ver docs/hardware.md), así que se comparan directamente.
     minimo = sensor.threshold_low if sensor.threshold_low is not None else (rango.optimal_min if rango else None)
     maximo = sensor.threshold_high if sensor.threshold_high is not None else (rango.optimal_max if rango else None)
     return minimo, maximo

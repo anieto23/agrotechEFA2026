@@ -25,13 +25,12 @@ Lo que llega fuera del rango válido se rechaza con `422`.
 
 Los rangos cargados desde el PDF de los 100 cultivos son **solo de demostración y no están
 contrastados**; `source` lo indica en cada fila. No deben presentarse como recomendaciones
-agronómicas. En particular, su humedad del suelo está expresada como `% CC` (porcentaje de
-capacidad de campo) y no equivale a la escala del sensor actual. El pH y las demás magnitudes
-de esa tabla tampoco se han validado con personal técnico. Sin un umbral configurado, la lectura
-queda en estado `no_range` y no genera una alerta.
-Por esa diferencia de unidades, los rangos de `soil_moisture` con `% CC` se guardan y se
-muestran como referencia, pero no se usan para evaluar alertas; sí se respetan los umbrales
-definidos directamente en el sensor.
+agronómicas. El pH y las demás magnitudes de esa tabla no se han validado con personal técnico.
+Sin rango ni umbral configurado, la lectura queda en estado `no_range` y no genera una alerta.
+**`soil_moisture` va en % de capacidad de campo** (0 % tierra seca, 100 % la máxima agua que
+retiene), igual que la tabla de cultivos: el sensor se calibra así (`docs/hardware.md`) y la
+lectura se compara directamente con el óptimo del cultivo. Los umbrales definidos en el
+sensor mandan sobre los del cultivo.
 
 ## Tablas
 `PK` = clave primaria, `FK` = referencia a otra tabla. Todas tienen `id` (int, PK).
@@ -166,9 +165,9 @@ los 100 cultivos del PDF más la chirimoya del seed; se añaden hasta 400 rangos
 ya hubiera en la base.
 
 **Aviso:** estos valores son `DEMO, NO CONTRASTADO` y no son recomendaciones agronómicas.
-La humedad del suelo del PDF está en `% CC` (capacidad de campo) y no se puede comparar
-directamente con la escala actual del sensor. El código de carga registra esta advertencia en
-el `source` de cada rango. Hay que validar los datos con personal técnico antes de usarlos en
+La humedad del suelo del PDF está en % de capacidad de campo, la misma escala que el sensor
+calibrado. Al volver a cargar, solo se actualiza el texto de `source` de los rangos de este
+dataset, nunca sus valores. Hay que validar los datos con personal técnico antes de usarlos en
 una explotación real.
 
 ## Pendiente de decidir en el grupo
