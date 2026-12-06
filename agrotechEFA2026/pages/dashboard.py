@@ -1620,9 +1620,76 @@ def tarjeta_lectura(lectura: dict[str, rx.Var]) -> rx.Component:
         lectura["name"],
         rx.cond(lectura["value"] != "", lectura["value"], "Sin lectura"),
         lectura["unit"],
-        "Lectura del sector seleccionado",
+        lectura["limits"],
         lectura["icon"],
         lectura["color"],
+    )
+
+
+def tarjeta_limites_aviso() -> rx.Component:
+    """El agricultor elige cuándo avisar de cada medida (sobre todo la humedad, que depende de su tierra)."""
+    return rx.card(
+        rx.vstack(
+            rx.hstack(
+                rx.icon(tag="bell-ring", size=19, color=colors.ACCENT_WATER),
+                rx.heading("Límites de aviso", size="4", color=colors.TEXT),
+                align="center",
+                spacing="2",
+            ),
+            rx.text(
+                "La humedad buena depende de tu tierra: pon aquí cuándo quieres que te avise. "
+                "Si dejas un límite vacío se usa el del cultivo (temperatura y pH, de la FAO).",
+                color=colors.TEXT,
+                size="2",
+            ),
+            rx.select(
+                DashboardState.opciones_limite,
+                value=DashboardState.medida_limite,
+                on_change=DashboardState.elegir_medida_limite,
+                placeholder="Elige la medida",
+                width="100%",
+            ),
+            rx.hstack(
+                rx.input(
+                    placeholder="Avisar por debajo de…",
+                    value=DashboardState.limite_bajo,
+                    on_change=DashboardState.actualizar_limite_bajo,
+                    aria_label="Avisar por debajo de",
+                    input_mode="decimal",
+                    flex="1",
+                    min_width="10rem",
+                ),
+                rx.input(
+                    placeholder="Avisar por encima de…",
+                    value=DashboardState.limite_alto,
+                    on_change=DashboardState.actualizar_limite_alto,
+                    aria_label="Avisar por encima de",
+                    input_mode="decimal",
+                    flex="1",
+                    min_width="10rem",
+                ),
+                rx.button(
+                    rx.icon(tag="save", size=16),
+                    "Guardar",
+                    on_click=DashboardState.guardar_limites,
+                    color_scheme="green",
+                ),
+                width="100%",
+                wrap="wrap",
+            ),
+            rx.cond(
+                DashboardState.mensaje_limite != "",
+                rx.text(DashboardState.mensaje_limite, color=colors.TEXT, size="2"),
+                rx.fragment(),
+            ),
+            spacing="3",
+            align="start",
+            width="100%",
+        ),
+        width="100%",
+        background=colors.SURFACE,
+        border=f"1px solid {colors.BORDER}",
+        border_radius="22px",
     )
 
 
@@ -1900,6 +1967,11 @@ def detalle_sector() -> rx.Component:
                 border=f"1px solid {colors.BORDER}",
                 border_radius="22px",
             ),
+            rx.fragment(),
+        ),
+        rx.cond(
+            AuthState.puede_editar & (DashboardState.lecturas_sector.length() > 0),
+            tarjeta_limites_aviso(),
             rx.fragment(),
         ),
         rx.cond(AuthState.puede_editar, tarjeta_conectar_aparato(), rx.fragment()),

@@ -1148,6 +1148,31 @@ def _formatear_numero(valor: float | None) -> str:
     return "" if valor is None else f"{valor:g}"
 
 
+def texto_limites(minimo: float | None, maximo: float | None, unidad: str) -> str:
+    """Frase con los límites que se usan para avisar de una medida."""
+    if minimo is None and maximo is None:
+        return "Sin límite de aviso"
+    if minimo is None:
+        return f"Aviso por encima de {maximo:g} {unidad}"
+    if maximo is None:
+        return f"Aviso por debajo de {minimo:g} {unidad}"
+    return f"Aviso fuera de {minimo:g}–{maximo:g} {unidad}"
+
+
+def leer_limite(texto: str) -> float | None:
+    """Número escrito por el agricultor («21,5» vale); vacío = sin límite propio."""
+    texto = texto.strip().replace(",", ".")
+    if not texto:
+        return None
+    try:
+        valor = float(texto)
+    except ValueError:
+        raise ValueError("Los límites tienen que ser números, por ejemplo 35 o 21,5.") from None
+    if not math.isfinite(valor):
+        raise ValueError("Los límites tienen que ser números, por ejemplo 35 o 21,5.")
+    return valor
+
+
 def _nombre_cultivo(nombre: str) -> str:
     return next(
         (etiqueta for etiqueta in CULTIVOS if etiqueta.casefold() == nombre.casefold()),
@@ -1239,6 +1264,12 @@ def _mapear_sector(
         datos[tipo] = _formatear_numero(lectura.value) if lectura else ""
         datos[f"status_{tipo}"] = lectura.status if lectura else "no_data"
         datos[f"sensor_id_{tipo}"] = str(lectura.sensor_id) if lectura else ""
+        # Límites propios del agricultor (para rellenar el formulario) y los que se aplican
+        datos[f"low_{tipo}"] = _formatear_numero(lectura.threshold_low) if lectura else ""
+        datos[f"high_{tipo}"] = _formatear_numero(lectura.threshold_high) if lectura else ""
+        datos[f"limits_{tipo}"] = (
+            texto_limites(lectura.optimal_min, lectura.optimal_max, lectura.unit) if lectura else ""
+        )
     return datos
 
 
@@ -1356,6 +1387,10 @@ class DashboardState(rx.State):
     mensaje_sensor: str = ""
     clave_aparato: str = ""
     mensaje_aparato: str = ""
+    medida_limite: str = ""
+    limite_bajo: str = ""
+    limite_alto: str = ""
+    mensaje_limite: str = ""
     error_datos: str = ""
     datos_cargando: bool = False
 
@@ -1531,10 +1566,15 @@ class DashboardState(rx.State):
                 "unit": unidad,
                 "icon": icono,
                 "color": color,
+                "limits": sector.get(f"limits_{tipo}", ""),
             }
             for tipo, nombre, unidad, icono, color in SENSORES
             if sector.get(f"has_{tipo}") == "yes"
         ]
+
+    @rx.var
+    def opciones_limite(self) -> list[str]:
+        return [lectura["name"] for lectura in self.lecturas_sector]
 
     @rx.event
     async def sincronizar_ruta(self):
@@ -2462,6 +2502,51 @@ class DashboardState(rx.State):
             return
         await self._recargar_datos(auth._usuario_id)
         self.mensaje_sensor = "Cultivo guardado."
+
+    @rx.event
+    def elegir_medida_limite(self, nombre: str):
+        """Al elegir la medida, el formulario muestra los límites que ya tiene su sensor."""
+        self.medida_limite = nombre
+        self.mensaje_limite = ""
+        tipo = next((clave for clave, etiqueta, *_ in SENSORES if etiqueta == nombre), "")
+        sector = self.sector_seleccionado
+        self.limite_bajo = sector.get(f"low_{tipo}", "")
+        self.limite_alto = sector.get(f"high_{tipo}", "")
+
+    @rx.event
+    def actualizar_limite_bajo(self, valor: str):
+        self.limite_bajo = valor
+
+    @rx.event
+    def actualizar_limite_alto(self, valor: str):
+        self.limite_alto = valor
+
+    @rx.event
+    async def guardar_limites(self):
+        tipo = next((clave for clave, etiqueta, *_ in SENSORES if etiqueta == self.medida_limite), "")
+        sensor_id = self.sector_seleccionado.get(f"sensor_id_{tipo}", "") if tipo else ""
+        if not sensor_id:
+            self.mensaje_limite = "Elige una medida que tenga sensor en este sector."
+            return
+        try:
+            bajo, alto = leer_limite(self.limite_bajo), leer_limite(self.limite_alto)
+        except ValueError as error:
+            self.mensaje_limite = str(error)
+            return
+        auth = await self.get_state(AuthState)
+        if auth._usuario_id is None:
+            return rx.redirect("/login")
+        try:
+            await asyncio.to_thread(consultas.cambiar_umbrales, auth._usuario_id, int(sensor_id), bajo, alto)
+        except (ValueError, PermissionError) as error:
+            self.mensaje_limite = str(error)
+            return
+        except SQLAlchemyError:
+            logger.exception("No se pudieron guardar los límites.")
+            self.mensaje_limite = "No se pudieron guardar los límites. Comprueba la conexión e inténtalo de nuevo."
+            return
+        await self._recargar_datos(auth._usuario_id)
+        self.mensaje_limite = "Límites guardados: los avisos nuevos ya los usan."
 
     @rx.event
     def actualizar_clave_aparato(self, valor: str):

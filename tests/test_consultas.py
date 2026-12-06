@@ -499,3 +499,30 @@ def test_acciones_con_datos_o_permisos_malos(motor):
 def test_los_objetos_se_pueden_usar_tras_cerrar_la_sesion(motor):
     parcela = c.listar_parcelas(AGRICULTOR)[0]
     assert isinstance(parcela, Parcel) and parcela.name  # no lanza DetachedInstanceError
+
+
+# ---------- Límites de aviso del agricultor ----------
+
+def test_el_agricultor_pone_su_limite_de_humedad(motor):
+    _guardar(motor, SensorData(sensor_id=SUELO_INVERNADERO, timestamp=AHORA, value=45))
+    c.cambiar_umbrales(AGRICULTOR, SUELO_INVERNADERO, 50, 85)
+    suelo = next(e for e in c.ultimas_lecturas(AGRICULTOR, INVERNADERO) if e.sensor_id == SUELO_INVERNADERO)
+    assert (suelo.optimal_min, suelo.optimal_max, suelo.status) == (50, 85, "low")
+    assert (suelo.threshold_low, suelo.threshold_high) == (50, 85)
+
+    c.cambiar_umbrales(AGRICULTOR, SUELO_INVERNADERO, None, None)  # sin límites: no avisa
+    suelo = next(e for e in c.ultimas_lecturas(AGRICULTOR, INVERNADERO) if e.sensor_id == SUELO_INVERNADERO)
+    assert suelo.status == "no_range"
+
+
+@pytest.mark.parametrize("bajo, alto", [(60, 40), (-5, None), (None, 101)])
+def test_limites_no_validos(motor, bajo, alto):
+    with pytest.raises(ValueError):
+        c.cambiar_umbrales(AGRICULTOR, SUELO_INVERNADERO, bajo, alto)
+
+
+def test_limites_solo_los_cambia_el_dueno(motor):
+    with pytest.raises(PermissionError):
+        c.cambiar_umbrales(TECNICO, SUELO_INVERNADERO, 30, None)
+    with pytest.raises(ValueError):
+        c.cambiar_umbrales(AGRICULTOR, 999, 30, None)

@@ -53,6 +53,9 @@ class EstadoSensor:
     optimal_min: Optional[float]
     optimal_max: Optional[float]
     status: str  # low, ok, high, no_data o no_range
+    # Límites que puso el agricultor en el sensor (None = se usa el del cultivo, si lo hay)
+    threshold_low: Optional[float] = None
+    threshold_high: Optional[float] = None
 
 
 @dataclass
@@ -476,6 +479,35 @@ def vincular_aparato(usuario_id: int, sector_id: int, clave: str) -> None:
         s.commit()
 
 
+def _validar_umbrales(tipo: str, umbral_bajo: Optional[float], umbral_alto: Optional[float]) -> None:
+    unidad, minimo, maximo = TIPOS_MEDIDA[tipo]
+    for umbral in (umbral_bajo, umbral_alto):
+        if umbral is not None and not minimo <= umbral <= maximo:
+            raise ValueError(f"Los límites deben estar entre {minimo:g} y {maximo:g} {unidad}.")
+    if umbral_bajo is not None and umbral_alto is not None and umbral_bajo >= umbral_alto:
+        raise ValueError("El límite bajo debe ser menor que el alto.")
+
+
+def cambiar_umbrales(
+    usuario_id: int, sensor_id: int, umbral_bajo: Optional[float], umbral_alto: Optional[float]
+) -> Sensor:
+    """Límites de aviso que elige el agricultor para un sensor; None = usar el del cultivo.
+
+    Sirve sobre todo para la humedad, que depende de la tierra de cada finca y no tiene
+    óptimo de cultivo con fuente.
+    """
+    with sesion() as s:
+        sensor = s.get(Sensor, sensor_id)
+        if sensor is None:
+            raise ValueError("El sensor no existe.")
+        _sector_editable(s, usuario_id, sensor.sector_id)
+        _validar_umbrales(sensor.type, umbral_bajo, umbral_alto)
+        sensor.threshold_low, sensor.threshold_high = umbral_bajo, umbral_alto
+        s.add(sensor)
+        s.commit()
+        return sensor
+
+
 def crear_sensor(
     usuario_id: int,
     sector_id: int,
@@ -489,12 +521,8 @@ def crear_sensor(
             raise ValueError(f"Tipo de medida no válido. Opciones: {', '.join(TIPOS_MEDIDA)}.")
         if s.exec(select(Sensor).where(Sensor.sector_id == sector.id, Sensor.type == tipo)).first():
             raise ValueError("Ese sector ya tiene este tipo de sensor.")
-        unidad, minimo, maximo = TIPOS_MEDIDA[tipo]
-        for umbral in (umbral_bajo, umbral_alto):
-            if umbral is not None and not minimo <= umbral <= maximo:
-                raise ValueError(f"Los umbrales deben estar entre {minimo:g} y {maximo:g} {unidad}.")
-        if umbral_bajo is not None and umbral_alto is not None and umbral_bajo >= umbral_alto:
-            raise ValueError("El umbral bajo debe ser menor que el alto.")
+        _validar_umbrales(tipo, umbral_bajo, umbral_alto)
+        unidad = TIPOS_MEDIDA[tipo][0]
         sensor = Sensor(sector_id=sector.id, type=tipo, unit=unidad, threshold_low=umbral_bajo, threshold_high=umbral_alto)
         s.add(sensor)
         s.commit()
@@ -554,6 +582,8 @@ def _estados_sensores(s: Session, parcela_ids: list[int]) -> list[EstadoSensor]:
                 optimal_min=minimo,
                 optimal_max=maximo,
                 status=evaluar_estado(valor, minimo, maximo),
+                threshold_low=sensor.threshold_low,
+                threshold_high=sensor.threshold_high,
             )
         )
     return estados
