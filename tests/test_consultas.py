@@ -370,6 +370,58 @@ def test_ultimas_lecturas_compara_con_umbral_y_optimo(motor):
     assert (temperatura.optimal_max, temperatura.status) == (30, "high")
 
 
+def test_ultimas_lecturas_con_dos_a_la_misma_hora_se_queda_la_ultima_guardada(motor):
+    _guardar(
+        motor,
+        SensorData(sensor_id=1, timestamp=AHORA, value=20),
+        SensorData(sensor_id=1, timestamp=AHORA, value=21),
+    )
+    temperatura = next(e for e in c.ultimas_lecturas(AGRICULTOR, INVERNADERO) if e.sensor_id == 1)
+    assert temperatura.value == 21
+
+
+# ---------- Panel: todo de una vez ----------
+
+def test_datos_panel_coincide_con_las_consultas_sueltas(motor):
+    _guardar(
+        motor,
+        SensorData(sensor_id=SUELO_INVERNADERO, timestamp=AHORA, value=31.5),
+        Alert(sensor_id=SUELO_INVERNADERO, type="LOW", message="Suelo seco", timestamp=AHORA),
+    )
+    datos = c.datos_panel(TECNICO)
+    parcelas = c.listar_parcelas(TECNICO)
+    assert [p.id for p in datos.parcelas] == [p.id for p in parcelas]
+    assert sorted(s.id for s in datos.sectores) == sorted(
+        s.id for p in parcelas for s in c.listar_sectores(TECNICO, p.id)
+    )
+    assert sorted((e.sensor_id, e.value, e.status) for e in datos.lecturas) == sorted(
+        (e.sensor_id, e.value, e.status) for p in parcelas for e in c.ultimas_lecturas(TECNICO, p.id)
+    )
+    assert [a.message for a in datos.alertas] == ["Suelo seco"]
+    assert [cu.name for cu in datos.cultivos] == [cu.name for cu in c.listar_cultivos()]
+    assert c.datos_panel(_otro_agricultor(motor)).parcelas == []
+    with pytest.raises(PermissionError):
+        c.datos_panel(999)
+
+
+def test_datos_panel_no_hace_una_consulta_por_parcela_ni_por_sensor(motor):
+    """Con Supabase cada consulta tarda unos 60 ms: el panel tardaba 9 s con 158 consultas."""
+    from sqlalchemy import event
+
+    consultas_hechas = []
+
+    def contar(*_):
+        consultas_hechas.append(1)
+
+    _guardar(motor, *[SensorData(sensor_id=i, timestamp=AHORA, value=20) for i in range(1, 16)])
+    event.listen(motor, "before_cursor_execute", contar)
+    try:
+        c.datos_panel(AGRICULTOR)
+    finally:
+        event.remove(motor, "before_cursor_execute", contar)
+    assert len(consultas_hechas) <= 12
+
+
 def test_historico_filtra_por_fechas_y_ordena(motor):
     _guardar(motor, *[SensorData(sensor_id=1, timestamp=AHORA - timedelta(hours=h), value=h) for h in range(5)])
     datos = c.historico(AGRICULTOR, 1, AHORA - timedelta(hours=2), AHORA)

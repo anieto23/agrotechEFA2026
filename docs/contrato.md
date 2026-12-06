@@ -132,6 +132,7 @@ historico(usuario_id: int, sensor_id: int, desde: datetime, hasta: datetime, lim
 listar_cultivos() -> list[CultivoConRangos]
 alertas_pendientes(usuario_id: int) -> list[Alert]
 alertas_pendientes_con_origen(usuario_id: int) -> list[AlertaConOrigen]   # incluye parcela y sector para enlazar al origen
+datos_panel(usuario_id: int) -> DatosPanel   # parcelas, sectores, lecturas, alertas y cultivos de una vez (el panel usa esta: con Supabase cada consulta suelta cuesta ~60 ms)
 marcar_alerta_leida(usuario_id: int, alerta_id: int) -> None
 crear_accion(usuario_id: int, parcela_id: int, tipo: str, duracion_min: int | None) -> Action
 ```
