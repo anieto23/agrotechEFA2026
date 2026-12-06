@@ -3,6 +3,9 @@
 Registro de cómo ha ido creciendo el proyecto, como piden las bases del reto. Lo más reciente, arriba.
 **Cada PR añade aquí una línea** (fecha, quién, qué y número de PR). El detalle está en el historial de GitHub.
 
+## 6-dic-2026
+- **efapro (A, datos):** el panel carga mucho más rápido con Supabase (de unos 9 s a 0,7 s por pantalla): lee todo en 11 consultas en vez de 158. Se apuntan las tareas nuevas: contrastar los 100 cultivos, sensor manual y la humedad que no coincide.
+
 ## 3-dic-2026
 - **anieto23 (B, panel):** carga opcional e idempotente de los 100 rangos del PDF para la demo; quedan marcados como no contrastados. La humedad del suelo (% CC) se conserva como referencia, pero no se compara con el sensor para evitar avisos falsos.
 

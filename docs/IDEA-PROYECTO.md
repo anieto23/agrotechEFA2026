@@ -58,3 +58,11 @@ Las tablas, la API y las funciones de `db/` están en **`docs/contrato.md`**. So
 | Menú del usuario | Foto del usuario arriba a la derecha; al pulsarla, cambiar foto, nombre y contraseña (pidiendo la contraseña actual) | A (datos) y C o B (pantalla) |
 | Campana de avisos | Icono de campana a la derecha de la foto, con el número de avisos sin leer de sus parcelas; al pulsarla, la lista para marcarlos como leídos | C (pantalla); los datos ya existen (`alertas_pendientes`, `marcar_alerta_leida`) |
 | Simulador de sensores | Genera lecturas realistas en JSON y las envía a la API como un sensor de verdad. **Ya existe** (`scripts/gen_sample_data.py` y `scripts/esp32_virtual.py`, con pH): falta comprobar que cubre lo que queremos enseñar | D |
+
+## Pendiente (apuntado el 6-dic)
+| Qué | Detalle | Quién (orientativo) |
+|---|---|---|
+| La app va lenta | Cada pantalla tardaba unos 9 s con Supabase: hacía 158 consultas, una por cultivo y por sensor. **Hecho:** ahora son 11 de una vez (`consultas.datos_panel`), unos 0,7 s | A |
+| Contrastar los 100 cultivos | Los óptimos de `data/tablas/cultivos_rangos_demo.json` están marcados «DEMO, NO CONTRASTADO». Comprobar cada valor con una fuente concreta (FAO, IFAPA, MAPA…) y guardarla con el rango | A y quien hizo la tabla |
+| Sensor manual | Programa que hace de aparato: genera su clave, se pega en el sector de Agrotech y se escriben a mano las medidas, que llegan a la app como las de un sensor real | A (API) y D (programa) |
+| La humedad no coincide | La humedad del suelo de la tabla está en % de capacidad de campo y el sensor mide otra escala; la del aire del simulador sale casi siempre por encima del óptimo de aguacate y mango. Decidir cómo compararlas | A y D |

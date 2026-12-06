@@ -71,6 +71,16 @@ class AlertaConOrigen:
     sector_name: str
 
 
+@dataclass
+class DatosPanel:
+    """Todo lo que necesita el panel, leído de una vez (ver datos_panel)."""
+    parcelas: list[Parcel]
+    sectores: list[Sector]
+    lecturas: list[EstadoSensor]
+    alertas: list[AlertaConOrigen]
+    cultivos: list[CultivoConRangos]
+
+
 # ---------- Reglas (sin base de datos, fáciles de probar) ----------
 
 def evaluar_estado(valor: Optional[float], minimo: Optional[float], maximo: Optional[float]) -> str:
@@ -192,13 +202,27 @@ def _ids_parcelas_visibles(s: Session, usuario_id: int) -> list[int]:
     return list(set(propias) | set(compartidas))
 
 
-def limites_sensor(s: Session, sensor: Sensor, sector: Sector) -> tuple[Optional[float], Optional[float]]:
-    """Umbrales del sensor; los que falten se toman del óptimo del cultivo del sector."""
-    rango = None
-    if sector.crop_id is not None:
-        rango = s.exec(
-            select(CropRange).where(CropRange.crop_id == sector.crop_id, CropRange.type == sensor.type)
-        ).first()
+def _rangos_de_cultivos(s: Session, cultivo_ids) -> dict[tuple[int, str], CropRange]:
+    """Rangos óptimos de varios cultivos en una sola consulta, por (cultivo, tipo de medida)."""
+    ids = {i for i in cultivo_ids if i is not None}
+    if not ids:
+        return {}
+    rangos: dict[tuple[int, str], CropRange] = {}
+    for rango in s.exec(select(CropRange).where(col(CropRange.crop_id).in_(ids)).order_by(CropRange.id)):
+        rangos.setdefault((rango.crop_id, rango.type), rango)
+    return rangos
+
+
+def limites_sensor(
+    s: Session, sensor: Sensor, sector: Sector, rangos: Optional[dict[tuple[int, str], CropRange]] = None
+) -> tuple[Optional[float], Optional[float]]:
+    """Umbrales del sensor; los que falten se toman del óptimo del cultivo del sector.
+
+    `rangos` (de _rangos_de_cultivos) evita una consulta por sensor cuando se miran muchos.
+    """
+    if rangos is None:
+        rangos = _rangos_de_cultivos(s, [sector.crop_id])
+    rango = rangos.get((sector.crop_id, sensor.type))
     # La humedad del PDF está en % de capacidad de campo, no en la escala del sensor.
     if rango and sensor.type == "soil_moisture" and "% CC" in rango.source:
         rango = None
@@ -209,11 +233,14 @@ def limites_sensor(s: Session, sensor: Sensor, sector: Sector) -> tuple[Optional
 
 # ---------- Parcelas ----------
 
+def _parcelas(s: Session, ids: list[int]) -> list[Parcel]:
+    return list(s.exec(select(Parcel).where(col(Parcel.id).in_(ids)).order_by(Parcel.name)).all())
+
+
 def listar_parcelas(usuario_id: int) -> list[Parcel]:
     with sesion() as s:
         _usuario(s, usuario_id)
-        ids = _ids_parcelas_visibles(s, usuario_id)
-        return list(s.exec(select(Parcel).where(col(Parcel.id).in_(ids)).order_by(Parcel.name)).all())
+        return _parcelas(s, _ids_parcelas_visibles(s, usuario_id))
 
 
 def obtener_parcela(usuario_id: int, parcela_id: int) -> Optional[Parcel]:
@@ -297,10 +324,14 @@ def eliminar_parcela(usuario_id: int, parcela_id: int) -> None:
 
 # ---------- Sectores y sensores ----------
 
+def _sectores(s: Session, parcela_ids: list[int]) -> list[Sector]:
+    return list(s.exec(select(Sector).where(col(Sector.parcel_id).in_(parcela_ids)).order_by(Sector.id)).all())
+
+
 def listar_sectores(usuario_id: int, parcela_id: int) -> list[Sector]:
     with sesion() as s:
         _parcela_visible(s, usuario_id, parcela_id)
-        return list(s.exec(select(Sector).where(Sector.parcel_id == parcela_id).order_by(Sector.id)).all())
+        return _sectores(s, [parcela_id])
 
 
 def dividir_sector(usuario_id: int, sector_id: int, orientacion: str) -> tuple[Sector, Sector]:
@@ -450,41 +481,67 @@ def crear_sensor(
 
 # ---------- Lecturas ----------
 
+def _ultima_de_cada_sensor(s: Session, sensor_ids: list[int]) -> dict[int, SensorData]:
+    """La lectura más reciente de cada sensor, en una sola consulta (usa el índice sensor+tiempo)."""
+    if not sensor_ids:
+        return {}
+    mas_reciente = (
+        select(SensorData.sensor_id, func.max(SensorData.timestamp).label("ts"))
+        .where(col(SensorData.sensor_id).in_(sensor_ids))
+        .group_by(SensorData.sensor_id)
+        .subquery()
+    )
+    filas = s.exec(
+        select(SensorData)
+        .join(
+            mas_reciente,
+            (SensorData.sensor_id == mas_reciente.c.sensor_id) & (SensorData.timestamp == mas_reciente.c.ts),
+        )
+        .order_by(SensorData.id)
+    ).all()
+    # Si dos lecturas tienen la misma hora, se queda la última guardada
+    return {lectura.sensor_id: lectura for lectura in filas}
+
+
+def _estados_sensores(s: Session, parcela_ids: list[int]) -> list[EstadoSensor]:
+    """Última lectura de cada sensor activo de esas parcelas, comparada con su rango."""
+    if not parcela_ids:
+        return []
+    filas = s.exec(
+        select(Sensor, Sector)
+        .join(Sector, Sensor.sector_id == Sector.id)
+        .where(col(Sector.parcel_id).in_(parcela_ids), Sensor.active == True)  # noqa: E712 (SQL, no Python)
+        .order_by(Sector.id, Sensor.id)
+    ).all()
+    ultimas = _ultima_de_cada_sensor(s, [sensor.id for sensor, _ in filas])
+    rangos = _rangos_de_cultivos(s, [sector.crop_id for _, sector in filas])
+    estados = []
+    for sensor, sector in filas:
+        ultima = ultimas.get(sensor.id)
+        minimo, maximo = limites_sensor(s, sensor, sector, rangos)
+        valor = ultima.value if ultima else None
+        estados.append(
+            EstadoSensor(
+                sensor_id=sensor.id,
+                sector_id=sector.id,
+                sector_name=sector.name,
+                type=sensor.type,
+                unit=sensor.unit,
+                value=valor,
+                timestamp=ultima.timestamp if ultima else None,
+                optimal_min=minimo,
+                optimal_max=maximo,
+                status=evaluar_estado(valor, minimo, maximo),
+            )
+        )
+    return estados
+
+
 def ultimas_lecturas(usuario_id: int, parcela_id: int) -> list[EstadoSensor]:
     """Última lectura de cada sensor activo de la parcela, comparada con su rango."""
     with sesion() as s:
         _parcela_visible(s, usuario_id, parcela_id)
-        filas = s.exec(
-            select(Sensor, Sector)
-            .join(Sector, Sensor.sector_id == Sector.id)
-            .where(Sector.parcel_id == parcela_id, Sensor.active == True)  # noqa: E712 (SQL, no Python)
-            .order_by(Sector.id, Sensor.id)
-        ).all()
-        estados = []
-        for sensor, sector in filas:
-            ultima = s.exec(
-                select(SensorData)
-                .where(SensorData.sensor_id == sensor.id)
-                .order_by(col(SensorData.timestamp).desc())
-                .limit(1)
-            ).first()
-            minimo, maximo = limites_sensor(s, sensor, sector)
-            valor = ultima.value if ultima else None
-            estados.append(
-                EstadoSensor(
-                    sensor_id=sensor.id,
-                    sector_id=sector.id,
-                    sector_name=sector.name,
-                    type=sensor.type,
-                    unit=sensor.unit,
-                    value=valor,
-                    timestamp=ultima.timestamp if ultima else None,
-                    optimal_min=minimo,
-                    optimal_max=maximo,
-                    status=evaluar_estado(valor, minimo, maximo),
-                )
-            )
-        return estados
+        return _estados_sensores(s, [parcela_id])
 
 
 def historico(
@@ -513,17 +570,23 @@ def historico(
 
 # ---------- Cultivos ----------
 
+def _cultivos(s: Session) -> list[CultivoConRangos]:
+    # Dos consultas en total (cultivos y todos sus rangos), no una por cultivo
+    rangos_por_cultivo: dict[int, list[dict]] = {}
+    for r in s.exec(select(CropRange).order_by(CropRange.id)):
+        rangos_por_cultivo.setdefault(r.crop_id, []).append(
+            {"type": r.type, "unit": TIPOS_MEDIDA[r.type][0], "optimal_min": r.optimal_min,
+             "optimal_max": r.optimal_max, "source": r.source}
+        )
+    return [
+        CultivoConRangos(cultivo.id, cultivo.name, cultivo.description, rangos_por_cultivo.get(cultivo.id, []))
+        for cultivo in s.exec(select(Crop).order_by(Crop.name))
+    ]
+
+
 def listar_cultivos() -> list[CultivoConRangos]:
     with sesion() as s:
-        cultivos = []
-        for cultivo in s.exec(select(Crop).order_by(Crop.name)):
-            rangos = [
-                {"type": r.type, "unit": TIPOS_MEDIDA[r.type][0], "optimal_min": r.optimal_min,
-                 "optimal_max": r.optimal_max, "source": r.source}
-                for r in s.exec(select(CropRange).where(CropRange.crop_id == cultivo.id))
-            ]
-            cultivos.append(CultivoConRangos(cultivo.id, cultivo.name, cultivo.description, rangos))
-        return cultivos
+        return _cultivos(s)
 
 
 # ---------- Alertas ----------
@@ -544,32 +607,53 @@ def alertas_pendientes(usuario_id: int) -> list[Alert]:
         )
 
 
+def _alertas_con_origen(s: Session, parcela_ids: list[int]) -> list[AlertaConOrigen]:
+    filas = s.exec(
+        select(Alert, Sector, Parcel)
+        .join(Sensor, Alert.sensor_id == Sensor.id)
+        .join(Sector, Sensor.sector_id == Sector.id)
+        .join(Parcel, Sector.parcel_id == Parcel.id)
+        .where(col(Sector.parcel_id).in_(parcela_ids), Alert.acknowledged == False)  # noqa: E712
+        .order_by(col(Alert.timestamp).desc())
+    ).all()
+    return [
+        AlertaConOrigen(
+            id=alerta.id,
+            type=alerta.type,
+            message=alerta.message,
+            parcel_id=parcela.id,
+            parcel_name=parcela.name,
+            sector_id=sector.id,
+            sector_name=sector.name,
+        )
+        for alerta, sector, parcela in filas
+        if alerta.id is not None and sector.id is not None and parcela.id is not None
+    ]
+
+
 def alertas_pendientes_con_origen(usuario_id: int) -> list[AlertaConOrigen]:
     """Alertas pendientes con los nombres y rutas de su parcela y sector."""
     with sesion() as s:
         _usuario(s, usuario_id)
+        return _alertas_con_origen(s, _ids_parcelas_visibles(s, usuario_id))
+
+
+def datos_panel(usuario_id: int) -> DatosPanel:
+    """Parcelas, sectores, últimas lecturas, alertas y cultivos del usuario en una sola visita.
+
+    Con la base en la nube cada consulta tarda decenas de milisegundos: así son unas diez en
+    total, en vez de varias por parcela y por sensor.
+    """
+    with sesion() as s:
+        _usuario(s, usuario_id)
         ids = _ids_parcelas_visibles(s, usuario_id)
-        filas = s.exec(
-            select(Alert, Sector, Parcel)
-            .join(Sensor, Alert.sensor_id == Sensor.id)
-            .join(Sector, Sensor.sector_id == Sector.id)
-            .join(Parcel, Sector.parcel_id == Parcel.id)
-            .where(col(Sector.parcel_id).in_(ids), Alert.acknowledged == False)  # noqa: E712
-            .order_by(col(Alert.timestamp).desc())
-        ).all()
-        return [
-            AlertaConOrigen(
-                id=alerta.id,
-                type=alerta.type,
-                message=alerta.message,
-                parcel_id=parcela.id,
-                parcel_name=parcela.name,
-                sector_id=sector.id,
-                sector_name=sector.name,
-            )
-            for alerta, sector, parcela in filas
-            if alerta.id is not None and sector.id is not None and parcela.id is not None
-        ]
+        return DatosPanel(
+            parcelas=_parcelas(s, ids),
+            sectores=_sectores(s, ids),
+            lecturas=_estados_sensores(s, ids),
+            alertas=_alertas_con_origen(s, ids),
+            cultivos=_cultivos(s),
+        )
 
 
 def marcar_alerta_leida(usuario_id: int, alerta_id: int) -> None:

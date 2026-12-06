@@ -1250,7 +1250,9 @@ def _cargar_datos_usuario(
     list[dict[str, str]],
     list[dict[str, str]],
 ]:
-    cultivos_db = consultas.listar_cultivos()
+    # Una sola visita a la base de datos (en la nube cada consulta cuesta decenas de ms)
+    datos = consultas.datos_panel(usuario_id)
+    cultivos_db = datos.cultivos
     cultivo_por_id = {
         cultivo.id: cultivo.name
         for cultivo in cultivos_db
@@ -1259,7 +1261,7 @@ def _cargar_datos_usuario(
         {"id": str(cultivo.id), "name": _nombre_cultivo(cultivo.name)}
         for cultivo in cultivos_db
     ]
-    alertas_db = consultas.alertas_pendientes_con_origen(usuario_id)
+    alertas_db = datos.alertas
     alerta_por_sector: dict[int, tuple[str, str]] = {}
     alerta_por_parcela: dict[int, str] = {}
     notificaciones = []
@@ -1284,9 +1286,16 @@ def _cargar_datos_usuario(
             }
         )
 
+    lecturas_por_sector: dict[int, dict[str, consultas.EstadoSensor]] = {}
+    for lectura in datos.lecturas:
+        lecturas_por_sector.setdefault(lectura.sector_id, {})[lectura.type] = lectura
+    sectores_por_parcela: dict[int, list] = {}
+    for sector in datos.sectores:
+        sectores_por_parcela.setdefault(sector.parcel_id, []).append(sector)
+
     parcelas = []
     sectores = []
-    for parcela in consultas.listar_parcelas(usuario_id):
+    for parcela in datos.parcelas:
         if parcela.id is None:
             raise ValueError("La base de datos devolvió una parcela sin id.")
         parcelas.append(
@@ -1295,12 +1304,7 @@ def _cargar_datos_usuario(
                 alerta_por_parcela.get(parcela.id, ""),
             )
         )
-        lecturas_por_sector: dict[int, dict[str, consultas.EstadoSensor]] = {}
-        for lectura in consultas.ultimas_lecturas(usuario_id, parcela.id):
-            lecturas_por_sector.setdefault(lectura.sector_id, {})[
-                lectura.type
-            ] = lectura
-        for sector in consultas.listar_sectores(usuario_id, parcela.id):
+        for sector in sectores_por_parcela.get(parcela.id, []):
             sectores.append(
                 _mapear_sector(
                     sector,
