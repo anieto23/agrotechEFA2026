@@ -3,6 +3,9 @@
 Registro de cómo ha ido creciendo el proyecto, como piden las bases del reto. Lo más reciente, arriba.
 **Cada PR añade aquí una línea** (fecha, quién, qué y número de PR). El detalle está en el historial de GitHub.
 
+## 7-dic-2026
+- **efapro (A, datos):** diseño más profesional sin cambiar ninguna función: tema oscuro verde común, tarjetas de cristal, animaciones suaves al aparecer y al pasar el ratón, portada nueva en el inicio de sesión, cabecera fija, carga con tarjetas que brillan y pie de página. Respeta «reducir movimiento» del sistema.
+
 ## 6-dic-2026
 - **efapro (A, datos):** los 100 cultivos llevan el pH y la temperatura óptimos de FAO ECOCROP con su ficha como fuente (97 con ficha); se quitan las humedades sin fuente y el agricultor pone sus propios «Límites de aviso» en cada sensor desde el sector.
 - **efapro (A, datos):** la humedad del suelo se mide en % de capacidad de campo, como la tabla de cultivos, y ya se compara con el óptimo; nuevo sensor manual (`scripts/sensor_manual.py`) que genera su clave, se conecta al sector desde el panel y envía medidas escritas a mano.

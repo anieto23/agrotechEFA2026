@@ -1,0 +1,369 @@
+/* Estilo común de Agrotech: fondo, tarjetas, animaciones y detalles de la interfaz.
+   Los colores base están en agrotechEFA2026/components/colors.py; aquí van los efectos
+   que Reflex no puede poner con props (animaciones, cristal, barras de desplazamiento). */
+
+:root {
+  --ag-verde: #9bdb6c;
+  --ag-oro: #f2c66d;
+  --ag-agua: #76d6c7;
+  --ag-texto: #eaf3e6;
+  --ag-borde: rgba(155, 219, 108, 0.16);
+  --ag-borde-fuerte: rgba(155, 219, 108, 0.42);
+  --ag-superficie: rgba(18, 37, 26, 0.72);
+  --ag-sombra: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 18px 40px -18px rgba(0, 0, 0, 0.6);
+  --ag-curva: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Letra del sistema (sin descargar fuentes de fuera): Segoe en Windows, San Francisco en Mac */
+:root .radix-themes {
+  --default-font-family: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system,
+    "Helvetica Neue", Arial, sans-serif;
+  --heading-letter-spacing: -0.02em;
+}
+
+html,
+body {
+  background: #07110b;
+  color: var(--ag-texto);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: rgba(155, 219, 108, 0.35);
+}
+
+/* ---------- Fondo con luces que se mueven muy despacio ---------- */
+.ag-fondo {
+  position: relative;
+  isolation: isolate;
+  background: radial-gradient(ellipse at 15% -10%, #1b3d26 0%, #0a1710 45%, #07110b 100%);
+}
+
+.ag-fondo::before,
+.ag-fondo::after {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  width: 55vmax;
+  height: 55vmax;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.22;
+  pointer-events: none;
+  animation: ag-deriva 26s ease-in-out infinite alternate;
+}
+
+.ag-fondo::before {
+  top: -20vmax;
+  left: -15vmax;
+  background: radial-gradient(circle, #3f8f4a 0%, transparent 65%);
+}
+
+.ag-fondo::after {
+  bottom: -25vmax;
+  right: -20vmax;
+  background: radial-gradient(circle, #1f7a70 0%, transparent 65%);
+  animation-delay: -13s;
+}
+
+@keyframes ag-deriva {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(6vmax, 4vmax, 0) scale(1.12); }
+}
+
+/* ---------- Tarjetas de cristal ---------- */
+.ag-tarjeta {
+  position: relative;
+  background: var(--ag-superficie) !important;
+  border: 1px solid var(--ag-borde) !important;
+  border-radius: 22px !important;
+  box-shadow: var(--ag-sombra) !important;
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  animation: ag-aparece 0.55s var(--ag-curva) backwards;
+  transition: transform 0.35s var(--ag-curva), border-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+/* Brillo fino en el borde de arriba, como el cristal */
+.ag-tarjeta::before {
+  content: "";
+  position: absolute;
+  inset: 0 18% auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
+  pointer-events: none;
+}
+
+.ag-interactiva:hover {
+  transform: translateY(-4px);
+  border-color: var(--ag-borde-fuerte) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 26px 50px -20px rgba(0, 0, 0, 0.75),
+    0 0 0 1px rgba(155, 219, 108, 0.12), 0 0 40px -12px rgba(155, 219, 108, 0.35) !important;
+}
+
+/* Entrada escalonada de las tarjetas de una rejilla */
+.ag-rejilla > * { animation: ag-aparece 0.6s var(--ag-curva) backwards; }
+.ag-rejilla > *:nth-child(2) { animation-delay: 60ms; }
+.ag-rejilla > *:nth-child(3) { animation-delay: 120ms; }
+.ag-rejilla > *:nth-child(4) { animation-delay: 180ms; }
+.ag-rejilla > *:nth-child(5) { animation-delay: 240ms; }
+.ag-rejilla > *:nth-child(n + 6) { animation-delay: 300ms; }
+
+@keyframes ag-aparece {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+.ag-entra {
+  animation: ag-aparece 0.6s var(--ag-curva) backwards;
+}
+
+/* ---------- Cabecera fija con cristal ---------- */
+.ag-cabecera {
+  position: sticky !important;
+  top: 12px;
+  z-index: 20;
+  background: rgba(12, 26, 17, 0.86) !important;
+  border: 1px solid var(--ag-borde) !important;
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: 0 12px 34px -16px rgba(0, 0, 0, 0.7) !important;
+  animation: ag-baja 0.6s var(--ag-curva) backwards;
+}
+
+@keyframes ag-baja {
+  from { opacity: 0; transform: translateY(-12px); }
+  to { opacity: 1; transform: none; }
+}
+
+.ag-logo {
+  transition: transform 0.5s var(--ag-curva);
+}
+
+.ag-logo:hover {
+  transform: rotate(-6deg) scale(1.06);
+}
+
+/* ---------- Portada del panel ---------- */
+.ag-portada {
+  overflow: hidden;
+  background: linear-gradient(125deg, rgba(31, 66, 41, 0.92), rgba(13, 30, 20, 0.92) 55%, rgba(17, 52, 44, 0.9)) !important;
+}
+
+.ag-portada::after {
+  content: "";
+  position: absolute;
+  inset: -40% -10% auto auto;
+  width: 420px;
+  height: 420px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(242, 198, 109, 0.18), transparent 65%);
+  animation: ag-respira 8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes ag-respira {
+  0%, 100% { transform: scale(1); opacity: 0.8; }
+  50% { transform: scale(1.15); opacity: 1; }
+}
+
+.ag-titulo-degradado {
+  background: linear-gradient(100deg, #f4fbef 10%, #b9ec8f 55%, #76d6c7 95%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+}
+
+.ag-cifra {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+
+.ag-kpi {
+  transition: transform 0.35s var(--ag-curva), border-color 0.35s ease;
+}
+
+.ag-kpi:hover {
+  transform: translateY(-3px);
+}
+
+/* ---------- Tarjetas de sensor ---------- */
+.ag-sensor {
+  overflow: hidden;
+}
+
+/* Línea de color arriba: el color del sensor llega en --ag-color */
+.ag-sensor::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--ag-color, var(--ag-verde)), transparent);
+  opacity: 0.85;
+}
+
+.ag-icono-sensor {
+  box-shadow: 0 0 24px -6px var(--ag-color, var(--ag-verde));
+  transition: transform 0.4s var(--ag-curva);
+}
+
+.ag-sensor:hover .ag-icono-sensor {
+  transform: scale(1.08) rotate(-4deg);
+}
+
+/* ---------- Ilustración de la parcela ---------- */
+.ag-campo {
+  transition: transform 0.6s var(--ag-curva);
+}
+
+.ag-interactiva:hover .ag-campo {
+  transform: scale(1.03);
+}
+
+.ag-campo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.1) 50%, transparent 65%);
+  transform: translateX(-100%);
+  pointer-events: none;
+}
+
+.ag-interactiva:hover .ag-campo::after {
+  animation: ag-destello 1.1s ease;
+}
+
+@keyframes ag-destello {
+  to { transform: translateX(100%); }
+}
+
+/* ---------- Plano de la parcela: el sector se ilumina al pasar por encima ---------- */
+.ag-sector {
+  cursor: pointer;
+  transition: filter 0.25s ease;
+}
+
+.ag-sector:hover {
+  filter: brightness(1.35) saturate(1.2);
+}
+
+/* ---------- Avisos ---------- */
+.ag-latido {
+  animation: ag-latido 2s ease-out infinite;
+}
+
+@keyframes ag-latido {
+  0% { box-shadow: 0 0 0 0 rgba(255, 120, 100, 0.55); }
+  70% { box-shadow: 0 0 0 9px rgba(255, 120, 100, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 120, 100, 0); }
+}
+
+.ag-punto-vivo {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ag-verde);
+  box-shadow: 0 0 0 0 rgba(155, 219, 108, 0.6);
+  animation: ag-vivo 2.2s ease-out infinite;
+}
+
+@keyframes ag-vivo {
+  0% { box-shadow: 0 0 0 0 rgba(155, 219, 108, 0.6); }
+  80%, 100% { box-shadow: 0 0 0 8px rgba(155, 219, 108, 0); }
+}
+
+/* ---------- Carga: barras que brillan ---------- */
+.ag-esqueleto {
+  border-radius: 18px;
+  background: linear-gradient(100deg, rgba(36, 69, 44, 0.45) 30%, rgba(70, 120, 80, 0.45) 50%, rgba(36, 69, 44, 0.45) 70%);
+  background-size: 300% 100%;
+  animation: ag-brillo 1.4s ease-in-out infinite;
+}
+
+@keyframes ag-brillo {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
+
+/* ---------- Controles de Radix: transiciones suaves ---------- */
+.rt-Button,
+.rt-IconButton {
+  transition: transform 0.18s var(--ag-curva), filter 0.2s ease, box-shadow 0.25s ease, background-color 0.2s ease;
+}
+
+.rt-Button:not(:disabled):active,
+.rt-IconButton:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+.rt-Button.rt-variant-solid:not(:disabled):hover {
+  filter: brightness(1.08);
+  box-shadow: 0 8px 22px -10px rgba(155, 219, 108, 0.7);
+}
+
+.rt-TextFieldRoot,
+.rt-SelectTrigger {
+  transition: box-shadow 0.2s ease;
+}
+
+.rt-TextFieldRoot:focus-within {
+  box-shadow: inset 0 0 0 1px var(--accent-8), 0 0 0 3px rgba(155, 219, 108, 0.18);
+}
+
+.rt-PopoverContent {
+  background: rgba(16, 33, 23, 0.92) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--ag-borde);
+}
+
+.rt-CalloutRoot {
+  animation: ag-aparece 0.45s var(--ag-curva) backwards;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ag-oro);
+  outline-offset: 2px;
+}
+
+/* ---------- Barra de desplazamiento ---------- */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2d4b35 transparent;
+}
+
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-thumb {
+  background: #2d4b35;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+/* ---------- Inicio de sesión ---------- */
+.ag-ventaja {
+  animation: ag-aparece 0.6s var(--ag-curva) backwards;
+}
+.ag-ventaja:nth-child(2) { animation-delay: 90ms; }
+.ag-ventaja:nth-child(3) { animation-delay: 180ms; }
+
+.ag-flota {
+  animation: ag-flota 6s ease-in-out infinite;
+}
+
+@keyframes ag-flota {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+/* Quien pide menos movimiento en su sistema no ve animaciones */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

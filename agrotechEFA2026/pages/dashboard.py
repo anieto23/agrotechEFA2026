@@ -1,6 +1,7 @@
 import reflex as rx
 
 from ..components import colors
+from ..components.estilo import tarjeta, titulo_seccion
 from ..components.parcel_map import contorno_parcela_svg, parcela_map
 from ..components.sensor_card import sensor_card
 from ..state.auth_state import AuthState
@@ -101,6 +102,7 @@ def campana_notificaciones() -> rx.Component:
                             color_scheme="red",
                             variant="solid",
                             aria_label="Avisos activos",
+                            class_name="ag-latido",
                             position="absolute",
                             top="-8px",
                             right="-10px",
@@ -186,15 +188,18 @@ def cabecera() -> rx.Component:
                 border=f"1px solid {colors.BORDER}",
                 box_shadow="0 8px 24px rgba(0, 0, 0, 0.24)",
                 flex_shrink="0",
+                class_name="ag-logo",
             ),
             rx.vstack(
                 rx.heading("Agrotech", size="6", color=colors.TEXT),
                 rx.text(
                     "AGRICULTURA INTELIGENTE",
-                    color=colors.MUTED_TEXT,
+                    color=colors.PARCEL_STATUS,
                     size="1",
                     weight="bold",
                     letter_spacing="0.12em",
+                    # En el móvil choca con la campana: solo se ve en pantallas mayores
+                    display=rx.breakpoints(initial="none", sm="block"),
                 ),
                 spacing="1",
                 align="start",
@@ -230,10 +235,8 @@ def cabecera() -> rx.Component:
         wrap="wrap",
         padding="3",
         position="relative",
-        border=f"1px solid {colors.BORDER}",
         border_radius="22px",
-        background="linear-gradient(110deg, rgba(23, 48, 31, 0.96), rgba(15, 32, 21, 0.88))",
-        box_shadow="0 12px 32px rgba(0, 0, 0, 0.18)",
+        class_name="ag-cabecera",
     )
 
 
@@ -297,6 +300,7 @@ def ilustracion_cultivo(parcela: dict[str, rx.Var]) -> rx.Component:
         height="108px",
         position="relative",
         overflow="hidden",
+        class_name="ag-campo",
         border_radius="16px",
         background=(
             "linear-gradient(145deg, rgba(64, 113, 56, 0.82), rgba(17, 47, 28, 0.96)), "
@@ -359,7 +363,7 @@ def ilustracion_opcion_sector(dividida: bool) -> rx.Component:
 
 
 def tarjeta_parcela(parcela: dict[str, rx.Var]) -> rx.Component:
-    return rx.card(
+    return tarjeta(
         rx.vstack(
             ilustracion_cultivo(parcela),
             rx.hstack(
@@ -475,15 +479,7 @@ def tarjeta_parcela(parcela: dict[str, rx.Var]) -> rx.Component:
         ),
         width="100%",
         height="100%",
-        background=colors.SURFACE,
-        border=f"1px solid {colors.BORDER}",
-        border_radius="22px",
-        box_shadow="0 16px 38px rgba(0, 0, 0, 0.2)",
-        transition="transform 180ms ease, border-color 180ms ease",
-        _hover={
-            "transform": "translateY(-3px)",
-            "border_color": colors.PARCEL_STATUS,
-        },
+        interactiva=True,
     )
 
 
@@ -698,7 +694,7 @@ def formulario_dibujo() -> rx.Component:
 
 
 def formulario_parcela() -> rx.Component:
-    return rx.card(
+    return tarjeta(
         rx.vstack(
             rx.heading("Crea tu parcela paso a paso", size="4", color=colors.TEXT),
             rx.cond(
@@ -1000,10 +996,6 @@ def formulario_parcela() -> rx.Component:
             width="100%",
         ),
         width="100%",
-        background=colors.SURFACE,
-        border=f"1px solid {colors.BORDER}",
-        border_radius="24px",
-        box_shadow="0 18px 42px rgba(0, 0, 0, 0.22)",
     )
 
 
@@ -1072,7 +1064,7 @@ def dato_meteorologico(etiqueta: str, valor: rx.Var, unidad: str) -> rx.Componen
 
 def widget_meteorologico() -> rx.Component:
     actual = DashboardState.meteorologia_actual
-    return rx.card(
+    return tarjeta(
         rx.vstack(
             rx.hstack(
                 rx.hstack(
@@ -1214,10 +1206,6 @@ def widget_meteorologico() -> rx.Component:
             width="100%",
         ),
         width="100%",
-        background=colors.SURFACE,
-        border=f"1px solid {colors.BORDER}",
-        border_radius="22px",
-        box_shadow="0 14px 36px rgba(0, 0, 0, 0.17)",
     )
 
 
@@ -1445,7 +1433,7 @@ def detalle_parcela() -> rx.Component:
             width="100%",
             wrap="wrap",
         ),
-        rx.card(
+        tarjeta(
             rx.hstack(
                 rx.box(
                     rx.icon(tag="map-pinned", size=30, color=colors.PARCEL_STATUS),
@@ -1453,6 +1441,7 @@ def detalle_parcela() -> rx.Component:
                     border_radius="18px",
                     background=colors.ICON_BACKGROUND,
                     border=f"1px solid {colors.BORDER}",
+                    class_name="ag-icono-sensor",
                 ),
                 rx.vstack(
                     rx.heading(
@@ -1489,29 +1478,20 @@ def detalle_parcela() -> rx.Component:
                 align="center",
             ),
             width="100%",
-            background=colors.SURFACE,
-            border=f"1px solid {colors.BORDER}",
-            border_radius="22px",
-            box_shadow="0 14px 36px rgba(0, 0, 0, 0.16)",
         ),
         widget_meteorologico(),
         rx.vstack(
-            rx.hstack(
-                rx.icon(tag="chart-no-axes-combined", size=21, color=colors.ACCENT_WATER),
-                rx.heading("Media de la parcela", size="5", color=colors.TEXT),
-                align="center",
-                spacing="2",
-            ),
-            rx.text(
-                "Media aritmética de los sectores que tienen una lectura "
-                "para cada magnitud.",
-                color=colors.MUTED_TEXT,
-                size="2",
+            titulo_seccion(
+                "chart-no-axes-combined",
+                "Media de la parcela",
+                colors.ACCENT_WATER,
+                "Media aritmética de los sectores que tienen una lectura para cada magnitud.",
             ),
             rx.grid(
                 rx.foreach(DashboardState.medias_parcela, tarjeta_media),
                 columns={"initial": "1", "sm": "2", "lg": "4"},
                 spacing="3",
+                class_name="ag-rejilla",
                 width="100%",
             ),
             spacing="3",
@@ -1519,21 +1499,11 @@ def detalle_parcela() -> rx.Component:
             width="100%",
         ),
         rx.vstack(
-            rx.vstack(
-                rx.hstack(
-                    rx.icon(tag="layout-dashboard", size=21, color=colors.PARCEL_STATUS),
-                    rx.heading("Sectores", size="5", color=colors.TEXT),
-                    align="center",
-                    spacing="2",
-                ),
-                rx.text(
-                    "Pulsa un sector para abrir sus mediciones.",
-                    color=colors.MUTED_TEXT,
-                    size="2",
-                ),
-                spacing="1",
-                align="start",
-                width="100%",
+            titulo_seccion(
+                "layout-dashboard",
+                "Sectores",
+                colors.PARCEL_STATUS,
+                "Pulsa un sector para abrir sus mediciones.",
             ),
             rx.vstack(
                 rx.cond(
@@ -1585,7 +1555,7 @@ def pantalla_dibujo_sectores() -> rx.Component:
             size="7",
             color=colors.TEXT,
         ),
-        rx.card(
+        tarjeta(
             rx.vstack(
                 rx.heading(
                     DashboardState.parcela_seleccionada["name"],
@@ -1604,10 +1574,6 @@ def pantalla_dibujo_sectores() -> rx.Component:
                 width="100%",
             ),
             width="100%",
-            background=colors.SURFACE,
-            border=f"1px solid {colors.BORDER}",
-            border_radius="22px",
-            box_shadow="0 16px 38px rgba(0, 0, 0, 0.18)",
         ),
         spacing="4",
         align="start",
@@ -1628,14 +1594,9 @@ def tarjeta_lectura(lectura: dict[str, rx.Var]) -> rx.Component:
 
 def tarjeta_limites_aviso() -> rx.Component:
     """El agricultor elige cuándo avisar de cada medida (sobre todo la humedad, que depende de su tierra)."""
-    return rx.card(
+    return tarjeta(
         rx.vstack(
-            rx.hstack(
-                rx.icon(tag="bell-ring", size=19, color=colors.ACCENT_WATER),
-                rx.heading("Límites de aviso", size="4", color=colors.TEXT),
-                align="center",
-                spacing="2",
-            ),
+            titulo_seccion("bell-ring", "Límites de aviso", colors.ACCENT_WATER, tamano="4"),
             rx.text(
                 "La humedad buena depende de tu tierra: pon aquí cuándo quieres que te avise. "
                 "Si dejas un límite vacío se usa el del cultivo (temperatura y pH, de la FAO).",
@@ -1687,22 +1648,14 @@ def tarjeta_limites_aviso() -> rx.Component:
             width="100%",
         ),
         width="100%",
-        background=colors.SURFACE,
-        border=f"1px solid {colors.BORDER}",
-        border_radius="22px",
     )
 
 
 def tarjeta_conectar_aparato() -> rx.Component:
     """Pegar la clave que muestra el aparato (o scripts/sensor_manual.py) para conectarlo al sector."""
-    return rx.card(
+    return tarjeta(
         rx.vstack(
-            rx.hstack(
-                rx.icon(tag="link", size=19, color=colors.ACCENT_WATER),
-                rx.heading("Conectar aparato", size="4", color=colors.TEXT),
-                align="center",
-                spacing="2",
-            ),
+            titulo_seccion("link", "Conectar aparato", colors.ACCENT_WATER, tamano="4"),
             rx.text(
                 "Pega la clave que muestra el aparato o el programa del sensor manual. "
                 "Enviará las medidas de los sensores de este sector.",
@@ -1738,11 +1691,6 @@ def tarjeta_conectar_aparato() -> rx.Component:
             width="100%",
         ),
         width="100%",
-        background=colors.SURFACE,
-        border=f"1px solid {colors.BORDER}",
-        border_radius="22px",
-        # Es lo último de la página: el margen evita que la etiqueta de Reflex tape el botón
-        margin_bottom="4rem",
     )
 
 
@@ -1755,7 +1703,7 @@ def detalle_sector() -> rx.Component:
             variant="soft",
             align_self="start",
         ),
-        rx.card(
+        tarjeta(
             rx.vstack(
                 rx.hstack(
                     rx.text(
@@ -1890,24 +1838,16 @@ def detalle_sector() -> rx.Component:
                 width="100%",
             ),
             width="100%",
-            background=colors.SURFACE,
-            border=f"1px solid {colors.BORDER}",
-            border_radius="22px",
-            box_shadow="0 16px 38px rgba(0, 0, 0, 0.18)",
         ),
         rx.vstack(
-            rx.hstack(
-                rx.icon(tag="activity", size=21, color=colors.ACCENT_WATER),
-                rx.heading("Mediciones del sector", size="5", color=colors.TEXT),
-                align="center",
-                spacing="2",
-            ),
+            titulo_seccion("activity", "Mediciones del sector", colors.ACCENT_WATER),
             rx.cond(
                 DashboardState.lecturas_sector.length() > 0,
                 rx.grid(
                     rx.foreach(DashboardState.lecturas_sector, tarjeta_lectura),
                     columns={"initial": "1", "sm": "2", "lg": "4"},
                     spacing="4",
+                    class_name="ag-rejilla",
                     width="100%",
                 ),
                 rx.callout(
@@ -1923,14 +1863,9 @@ def detalle_sector() -> rx.Component:
         ),
         rx.cond(
             AuthState.puede_editar,
-            rx.card(
+            tarjeta(
                 rx.vstack(
-                rx.hstack(
-                    rx.icon(tag="radio", size=19, color=colors.ACCENT_WATER),
-                    rx.heading("Añadir sensor", size="4", color=colors.TEXT),
-                    align="center",
-                    spacing="2",
-                ),
+                titulo_seccion("radio", "Añadir sensor", colors.ACCENT_WATER, tamano="4"),
                 rx.hstack(
                     rx.select(
                         [sensor[1] for sensor in SENSORES],
@@ -1963,9 +1898,6 @@ def detalle_sector() -> rx.Component:
                 width="100%",
                 ),
                 width="100%",
-                background=colors.SURFACE,
-                border=f"1px solid {colors.BORDER}",
-                border_radius="22px",
             ),
             rx.fragment(),
         ),
@@ -1981,7 +1913,7 @@ def detalle_sector() -> rx.Component:
 
 
 def bienvenida_panel() -> rx.Component:
-    return rx.card(
+    return tarjeta(
         rx.grid(
             rx.vstack(
                 rx.badge(
@@ -1993,7 +1925,7 @@ def bienvenida_panel() -> rx.Component:
                 rx.heading(
                     "Cultiva con datos. Decide con confianza.",
                     size="8",
-                    color=colors.TEXT,
+                    class_name="ag-titulo-degradado",
                     font_size={"initial": "34px", "md": "50px"},
                     line_height="1.05",
                     max_width="650px",
@@ -2024,6 +1956,7 @@ def bienvenida_panel() -> rx.Component:
                             size="9",
                             color=colors.ACCENT_GOLD,
                             font_size={"initial": "48px", "md": "64px"},
+                            class_name="ag-cifra",
                             line_height="0.9",
                         ),
                         rx.text(
@@ -2038,6 +1971,7 @@ def bienvenida_panel() -> rx.Component:
                         width="100%",
                         min_height="142px",
                         padding="3",
+                        class_name="ag-kpi",
                         border=f"1px solid {colors.BORDER}",
                         border_radius="18px",
                         background="rgba(8, 20, 12, 0.48)",
@@ -2064,6 +1998,7 @@ def bienvenida_panel() -> rx.Component:
                             size="9",
                             color="#FFAA85",
                             font_size={"initial": "48px", "md": "64px"},
+                            class_name="ag-cifra",
                             line_height="0.9",
                         ),
                         rx.text(
@@ -2082,6 +2017,7 @@ def bienvenida_panel() -> rx.Component:
                         width="100%",
                         min_height="142px",
                         padding="3",
+                        class_name="ag-kpi",
                         border="1px solid rgba(255, 138, 120, 0.55)",
                         border_radius="18px",
                         background=(
@@ -2111,14 +2047,44 @@ def bienvenida_panel() -> rx.Component:
         ),
         width="100%",
         padding={"initial": "5", "md": "7"},
-        background=(
-            "linear-gradient(120deg, rgba(24, 50, 32, 0.98), "
-            "rgba(16, 35, 23, 0.98) 62%, rgba(20, 45, 28, 0.98))"
+        clase="ag-portada",
+    )
+
+
+def cargando_panel() -> rx.Component:
+    """Mientras llegan los datos: la forma del panel, brillando."""
+    return rx.vstack(
+        rx.hstack(
+            rx.spinner(size="2"),
+            rx.text("Cargando los datos de tu cuenta…", color=colors.MUTED_TEXT, size="2"),
+            align="center",
+            spacing="2",
+            aria_live="polite",
         ),
-        border=f"1px solid {colors.BORDER}",
-        border_radius="26px",
-        box_shadow="0 22px 52px rgba(0, 0, 0, 0.22)",
-        overflow="hidden",
+        rx.box(height="220px", width="100%", class_name="ag-esqueleto"),
+        rx.grid(
+            *[rx.box(height="260px", class_name="ag-esqueleto") for _ in range(3)],
+            columns={"initial": "1", "sm": "2", "lg": "3"},
+            spacing="4",
+            width="100%",
+        ),
+        spacing="4",
+        width="100%",
+    )
+
+
+def pie_pagina() -> rx.Component:
+    return rx.hstack(
+        rx.text("Agrotech · II Reto Agrotech Startup 2026 · EFA El Soto", color=colors.MUTED_TEXT, size="1"),
+        rx.spacer(),
+        rx.text("Software libre (GPL v3) · Python + Reflex", color=colors.MUTED_TEXT, size="1"),
+        width="100%",
+        wrap="wrap",
+        spacing="2",
+        padding_top="4",
+        # La etiqueta de Reflex va abajo a la derecha: que no tape el texto
+        padding_bottom="4rem",
+        border_top=f"1px solid {colors.BORDER}",
     )
 
 
@@ -2130,15 +2096,9 @@ def dashboard() -> rx.Component:
         rx.box(
             rx.vstack(
                 cabecera(),
-                rx.box(height="1px", width="100%", background=colors.BORDER),
                 rx.cond(
                     DashboardState.datos_cargando,
-                    rx.callout(
-                        "Cargando los datos de tu cuenta…",
-                        icon="clock",
-                        color_scheme="green",
-                        width="100%",
-                    ),
+                    cargando_panel(),
                     rx.cond(
                         DashboardState.error_datos != "",
                         rx.callout(
@@ -2203,6 +2163,7 @@ def dashboard() -> rx.Component:
                                             ),
                                             columns={"initial": "1", "sm": "2", "lg": "3"},
                                             spacing="4",
+                                            class_name="ag-rejilla",
                                             width="100%",
                                         ),
                                         rx.callout(
@@ -2233,18 +2194,17 @@ def dashboard() -> rx.Component:
                         ),
                     ),
                 ),
+                pie_pagina(),
                 spacing="6",
                 width="100%",
                 max_width="1200px",
                 align="start",
+                margin_x="auto",
             ),
             min_height="100vh",
             width="100%",
             style={"padding": "20px"},
-            background=(
-                "radial-gradient(ellipse at 16% 0%, #183522 0%, "
-                f"{colors.DASHBOARD_BACKGROUND} 46%, #07110B 100%)"
-            ),
+            class_name="ag-fondo",
         ),
         rx.fragment(),
     )
