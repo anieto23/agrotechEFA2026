@@ -1,6 +1,7 @@
 import reflex as rx
 
 from . import colors
+from .estilo import tarjeta
 
 
 def sensor_card(
@@ -14,30 +15,38 @@ def sensor_card(
 ) -> rx.Component:
     """Tarjeta para mostrar la lectura de un sensor."""
 
-    return rx.card(
+    return tarjeta(
         rx.vstack(
             rx.hstack(
                 rx.box(
                     rx.icon(
                         tag=icon,
-                        size=26,
+                        size=24,
                         color=color,
                     ),
                     padding="10px",
                     border_radius="14px",
                     background=colors.ICON_BACKGROUND,
                     border=f"1px solid {colors.BORDER}",
+                    class_name="ag-icono-sensor",
                 ),
                 rx.spacer(),
-                rx.badge(badge, color_scheme="green", variant="soft"),
+                rx.badge(badge, color_scheme="green", variant="soft", radius="full"),
                 width="100%",
                 align="center",
             ),
             rx.vstack(
-                rx.text(title, color=colors.MUTED_TEXT, size="2", weight="medium"),
+                rx.text(
+                    title,
+                    color=colors.MUTED_TEXT,
+                    size="1",
+                    weight="bold",
+                    letter_spacing="0.08em",
+                    text_transform="uppercase",
+                ),
                 rx.hstack(
-                    rx.heading(value, size="7", color=colors.TEXT),
-                    rx.text(unit, color=colors.MUTED_TEXT, size="2"),
+                    rx.heading(value, size="8", color=colors.TEXT, class_name="ag-cifra"),
+                    rx.text(unit, color=colors.MUTED_TEXT, size="3", weight="medium"),
                     align="baseline",
                     spacing="1",
                 ),
@@ -50,10 +59,9 @@ def sensor_card(
             spacing="4",
             align="start",
         ),
-        width="100%",
+        interactiva=True,
+        clase="ag-sensor",
         height="100%",
-        background=colors.SURFACE,
-        border=f"1px solid {colors.BORDER}",
-        border_radius="20px",
-        box_shadow="0 14px 34px rgba(0, 0, 0, 0.18)",
+        # El color del sensor pinta la línea de arriba y el halo del icono (ver agrotech.css)
+        style={"--ag-color": color},
     )

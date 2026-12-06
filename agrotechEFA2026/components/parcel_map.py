@@ -33,7 +33,7 @@ def sector_cell(sector: dict[str, rx.Var]) -> rx.Component:
                     "inset(0)",
                 ),
                 pointer_events="auto",
-                _hover={"background": colors.SURFACE_HOVER},
+                class_name="ag-sector",
                 on_click=DashboardState.abrir_sector(sector["id"]),
                 aria_label=f"Abrir {sector['name']}, cultivo {sector['crop']}",
             ),
@@ -202,6 +202,7 @@ def parcela_map() -> rx.Component:
         border=f"2px solid {colors.BORDER}",
         border_radius="20px",
         box_shadow="0 18px 42px rgba(0, 0, 0, 0.28)",
+        class_name="ag-entra",
         role="group",
         aria_label="Plano de parcela dividido en sectores",
     )
