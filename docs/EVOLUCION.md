@@ -4,6 +4,7 @@ Registro de cómo ha ido creciendo el proyecto, como piden las bases del reto. L
 **Cada PR añade aquí una línea** (fecha, quién, qué y número de PR). El detalle está en el historial de GitHub.
 
 ## 6-dic-2026
+- **efapro (A, datos):** la humedad del suelo se mide en % de capacidad de campo, como la tabla de cultivos, y ya se compara con el óptimo; nuevo sensor manual (`scripts/sensor_manual.py`) que genera su clave, se conecta al sector desde el panel y envía medidas escritas a mano.
 - **efapro (A, datos):** el panel carga mucho más rápido con Supabase (de unos 9 s a 0,7 s por pantalla): lee todo en 11 consultas en vez de 158. Se apuntan las tareas nuevas: contrastar los 100 cultivos, sensor manual y la humedad que no coincide.
 
 ## 3-dic-2026

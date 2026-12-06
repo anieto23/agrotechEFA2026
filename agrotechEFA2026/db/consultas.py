@@ -4,6 +4,7 @@ Todas reciben el id del usuario y solo devuelven o cambian lo que ese usuario pu
 Si los datos no son válidos lanzan ValueError y si no hay permiso PermissionError,
 siempre con un mensaje en español listo para mostrar en pantalla.
 """
+import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Optional
@@ -35,6 +36,8 @@ AREA_MAXIMA_M2 = 10_000_000.0  # 1000 ha: más grande ya no es una parcela, es u
 LADO_MINIMO_PCT = 2.0  # por debajo, el sector ya no se ve ni se puede pulsar en el plano
 LIMITE_HISTORICO = 5000
 DURACION_MAXIMA_MIN = 240
+# Una clave de aparato corta se podría adivinar; las del programa tienen 32 caracteres
+CLAVE_APARATO_MIN = 20
 
 
 # Mismos nombres que el JSON de la API, para poder devolverlos tal cual
@@ -451,6 +454,26 @@ def generar_clave_sector(usuario_id: int, sector_id: int) -> str:
         s.add(sector)
         s.commit()
         return clave
+
+
+def vincular_aparato(usuario_id: int, sector_id: int, clave: str) -> None:
+    """Conecta al sector el aparato que trae su propia clave (p. ej. scripts/sensor_manual.py).
+
+    Desde ese momento el aparato envía las lecturas de los sensores del sector con esa clave;
+    la anterior deja de valer. Solo se guarda su hash, como con las demás claves.
+    """
+    clave = (clave or "").strip()
+    if not CLAVE_APARATO_MIN <= len(clave) <= 200 or not re.fullmatch(r"[A-Za-z0-9_-]+", clave):
+        raise ValueError("La clave del aparato no es válida: cópiala entera desde el programa.")
+    with sesion() as s:
+        sector, _ = _sector_editable(s, usuario_id, sector_id)
+        hash_clave = hash_api_key(clave)
+        otro = s.exec(select(Sector.id).where(Sector.api_key_hash == hash_clave, Sector.id != sector.id)).first()
+        if otro is not None:
+            raise ValueError("Esa clave ya está conectada a otro sector: genera una nueva en el programa.")
+        sector.api_key_hash = hash_clave
+        s.add(sector)
+        s.commit()
 
 
 def crear_sensor(

@@ -47,6 +47,6 @@ poligonales dibujados junto a los rectangulares anteriores.
 
 ## API REST
 
-`agrotechEFA2026/api/` es una app **FastAPI** que Reflex monta junto a la suya con `rx.App(api_transformer=api)` (así una sola app sirve la web y la API). Las rutas solo traducen HTTP ↔ funciones de `db/`: la lógica está en `db/` para poder probarla sin servidor. Los errores de validación se devuelven como `{"detail": "<texto>"}`, como pide el contrato.
+`agrotechEFA2026/api/` es una app **FastAPI** que Reflex monta junto a la suya con `rx.App(api_transformer=api)` (así una sola app sirve la web y la API). Las rutas solo traducen HTTP ↔ funciones de `db/`: la lógica está en `db/` para poder probarla sin servidor. Un aparato puede traer su propia clave (`scripts/sensor_manual.py`): se conecta al sector desde el panel y `GET /api/device` le dice qué sensores tiene. Los errores de validación se devuelven como `{"detail": "<texto>"}`, como pide el contrato.
 
 Decisiones: la parcela guarda superficie y forma; sus sectores persistentes pueden ser rectangulares o poligonales (en % del plano), cada uno con su cultivo y como mucho un sensor de cada tipo. Una parcela dibujada guarda su contorno como lista de vértices en % (JSON), sin cruces; los sensores de un sector comparten la clave de su aparato; las fechas se guardan en UTC con zona horaria; los rangos óptimos de cultivo van en tabla aparte y con fuente obligatoria (no se inventan). Las tablas no validan rangos: lo hacen las funciones de acceso y la API.

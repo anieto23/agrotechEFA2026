@@ -101,6 +101,24 @@ python scripts/gen_sample_data.py --historico 1 --url http://127.0.0.1:8000 --cl
 
 En Windows usa `127.0.0.1` y no `localhost`: con `localhost` cada envío tarda unos 2 segundos más.
 
+### Sensor manual (escribir las medidas a mano)
+
+Un aparato de mentira con ventana, para la demo o para provocar una alerta a propósito:
+
+```bash
+python scripts/sensor_manual.py --url http://127.0.0.1:8000
+```
+
+1. El programa muestra su **clave**: pulsa «Copiar clave».
+2. En Agrotech, abre el sector → **Conectar aparato** → pega la clave → «Conectar».
+3. En el programa, «Comprobar» (pide a `GET /api/device` los sensores del sector), elige la
+   medida, escribe el valor y «Enviar». Llega por `POST /api/sensors/{id}/data` con
+   `sensor_id, timestamp, type, value, unit`, como un sensor real, y en pantalla se ve si ha
+   creado un aviso.
+
+La clave se guarda en `sensor_manual.json` (no se sube); `--nueva-clave` crea otra. Con la app
+arrancada con `--single-port`, la dirección es `http://127.0.0.1:3000`.
+
 ## Panel de control
 
 La aplicación registra la página principal desde `agrotechEFA2026/agrotechEFA2026.py`.

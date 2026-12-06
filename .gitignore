@@ -229,3 +229,6 @@ claves_demo.json
 
 # Caché de la previsión de Open-Meteo
 data/prevision.json
+
+# Clave del sensor manual (scripts/sensor_manual.py), de cada ordenador
+sensor_manual.json

@@ -76,6 +76,7 @@ Auth: `Authorization: Bearer <token>` salvo donde se indica.
 | `GET /parcels/{id}` | farmer, technician | Parcela con sus sectores, sensores y última lectura |
 | `GET /parcels/{id}/sensors` | farmer, technician | Sensores de la parcela (lista plana, como en las bases) |
 | `POST /sensors/{sensor_id}/data` | aparato (cabecera `X-API-Key`, sin token) | Guarda una lectura y evalúa las alertas |
+| `GET /device` | aparato (`X-API-Key`) | `{parcel_name, sector_name, sensors: [{sensor_id, type, unit}]}`: a qué sensores puede enviar. `401` si la clave no está conectada |
 | `GET /sensors/{sensor_id}/data?from=&to=&limit=` | farmer, technician | Histórico (`limit` por defecto 500, máximo 5000) |
 | `GET /dashboard` | farmer, technician | Última lectura por sensor, estado frente al óptimo y alertas sin leer |
 | `GET /crops` | farmer, technician | Cultivos con sus rangos óptimos |
@@ -125,6 +126,7 @@ eliminar_sector(usuario_id: int, sector_id: int) -> None   # borra también sens
 dividir_sector(usuario_id: int, sector_id: int, orientacion: str) -> tuple[Sector, Sector]   # "vertical" | "horizontal"; (el de antes, el nuevo)
 cambiar_cultivo(usuario_id: int, sector_id: int, cultivo_id: int | None) -> Sector   # None = sin cultivo
 generar_clave_sector(usuario_id: int, sector_id: int) -> str   # clave para el aparato; se muestra una vez y anula la anterior
+vincular_aparato(usuario_id: int, sector_id: int, clave: str) -> None   # al revés: el aparato trae su clave (20-200 caracteres A-Z a-z 0-9 _ -) y se guarda su hash; anula la anterior
 crear_sensor(usuario_id: int, sector_id: int, tipo: str, umbral_bajo: float | None, umbral_alto: float | None) -> Sensor
 ultimas_lecturas(usuario_id: int, parcela_id: int) -> list[EstadoSensor]   # valor + óptimo + status
 historico(usuario_id: int, sensor_id: int, desde: datetime, hasta: datetime, limite: int = 500) -> list[SensorData]

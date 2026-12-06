@@ -1,11 +1,15 @@
-"""POST /api/sensors/{sensor_id}/data: entrada de lecturas (cabecera X-API-Key)."""
+"""Entrada de lecturas de los aparatos (cabecera X-API-Key).
+
+POST /api/sensors/{sensor_id}/data guarda una lectura; GET /api/device dice al aparato qué
+sensores tiene su sector.
+"""
 from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel
 
-from ..db.lecturas import ClaveIncorrecta, NoEncontrado, guardar_lectura
+from ..db.lecturas import ClaveIncorrecta, NoEncontrado, aparato_por_clave, guardar_lectura
 
 router = APIRouter(tags=["lecturas"])
 
@@ -31,6 +35,34 @@ class LecturaSalida(BaseModel):
     timestamp: datetime
     value: float
     alert: Optional[AlertaSalida]
+
+
+class SensorSalida(BaseModel):
+    sensor_id: int
+    type: str
+    unit: str
+
+
+class AparatoSalida(BaseModel):
+    parcel_name: str
+    sector_name: str
+    sensors: list[SensorSalida]
+
+
+@router.get("/device", response_model=AparatoSalida)
+def datos_del_aparato(
+    x_api_key: str = Header(default="", description="Clave del aparato conectado al sector"),
+) -> AparatoSalida:
+    """Parcela, sector y sensores del aparato con esa clave (401 si no está conectada)."""
+    try:
+        aparato = aparato_por_clave(x_api_key)
+    except ClaveIncorrecta as error:
+        raise HTTPException(401, str(error))
+    return AparatoSalida(
+        parcel_name=aparato.parcel_name,
+        sector_name=aparato.sector_name,
+        sensors=[SensorSalida(sensor_id=x.sensor_id, type=x.type, unit=x.unit) for x in aparato.sensors],
+    )
 
 
 @router.post("/sensors/{sensor_id}/data", status_code=201, response_model=LecturaSalida)

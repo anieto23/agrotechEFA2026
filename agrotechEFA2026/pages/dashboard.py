@@ -1626,6 +1626,59 @@ def tarjeta_lectura(lectura: dict[str, rx.Var]) -> rx.Component:
     )
 
 
+def tarjeta_conectar_aparato() -> rx.Component:
+    """Pegar la clave que muestra el aparato (o scripts/sensor_manual.py) para conectarlo al sector."""
+    return rx.card(
+        rx.vstack(
+            rx.hstack(
+                rx.icon(tag="link", size=19, color=colors.ACCENT_WATER),
+                rx.heading("Conectar aparato", size="4", color=colors.TEXT),
+                align="center",
+                spacing="2",
+            ),
+            rx.text(
+                "Pega la clave que muestra el aparato o el programa del sensor manual. "
+                "Enviará las medidas de los sensores de este sector.",
+                color=colors.TEXT,
+                size="2",
+            ),
+            rx.hstack(
+                rx.input(
+                    placeholder="Clave del aparato",
+                    value=DashboardState.clave_aparato,
+                    on_change=DashboardState.actualizar_clave_aparato,
+                    type="password",
+                    aria_label="Clave del aparato",
+                    flex="1",
+                    min_width="12rem",
+                ),
+                rx.button(
+                    rx.icon(tag="link", size=16),
+                    "Conectar",
+                    on_click=DashboardState.conectar_aparato,
+                    color_scheme="green",
+                ),
+                width="100%",
+                wrap="wrap",
+            ),
+            rx.cond(
+                DashboardState.mensaje_aparato != "",
+                rx.text(DashboardState.mensaje_aparato, color=colors.TEXT, size="2"),
+                rx.fragment(),
+            ),
+            spacing="3",
+            align="start",
+            width="100%",
+        ),
+        width="100%",
+        background=colors.SURFACE,
+        border=f"1px solid {colors.BORDER}",
+        border_radius="22px",
+        # Es lo último de la página: el margen evita que la etiqueta de Reflex tape el botón
+        margin_bottom="4rem",
+    )
+
+
 def detalle_sector() -> rx.Component:
     return rx.vstack(
         rx.button(
@@ -1849,6 +1902,7 @@ def detalle_sector() -> rx.Component:
             ),
             rx.fragment(),
         ),
+        rx.cond(AuthState.puede_editar, tarjeta_conectar_aparato(), rx.fragment()),
         spacing="5",
         width="100%",
     )
