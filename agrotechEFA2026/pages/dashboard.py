@@ -621,6 +621,7 @@ def formulario_dibujo() -> rx.Component:
             background="transparent",
             z_index="1",
             _hover={"background": colors.SURFACE_HOVER},
+            class_name="ag-punto-cuadricula",
         )
         for y in PUNTOS_CUADRICULA
         for x in PUNTOS_CUADRICULA
@@ -1263,6 +1264,7 @@ def formulario_dibujo_sectores() -> rx.Component:
             background="transparent",
             z_index="1",
             _hover={"background": colors.SURFACE_HOVER},
+            class_name="ag-punto-cuadricula",
         )
         for y in PUNTOS_CUADRICULA
         for x in PUNTOS_CUADRICULA

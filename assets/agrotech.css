@@ -287,17 +287,14 @@ body {
 }
 
 /* ---------- Controles de Radix: transiciones suaves ---------- */
+/* Sin "transform" en los botones: los puntos de la cuadrícula de dibujo son botones
+   colocados con transform, y cambiarlo al pulsar los movía y el clic se perdía */
 .rt-Button,
 .rt-IconButton {
-  transition: transform 0.18s var(--ag-curva), filter 0.2s ease, box-shadow 0.25s ease, background-color 0.2s ease;
+  transition: filter 0.2s ease, box-shadow 0.25s ease;
 }
 
-.rt-Button:not(:disabled):active,
-.rt-IconButton:not(:disabled):active {
-  transform: scale(0.97);
-}
-
-.rt-Button.rt-variant-solid:not(:disabled):hover {
+.rt-Button.rt-variant-solid:not(:disabled):not(.ag-punto-cuadricula):hover {
   filter: brightness(1.08);
   box-shadow: 0 8px 22px -10px rgba(155, 219, 108, 0.7);
 }
