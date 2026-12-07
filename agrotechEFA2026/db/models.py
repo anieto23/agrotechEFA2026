@@ -42,7 +42,7 @@ CORRECCIONES = {
     "light": {"LOW": "lighting", "HIGH": "shading"},
 }
 # pending: esperando al aparato · running: el aparato la está haciendo · done / failed: terminada
-ESTADOS_ACCION = ("pending", "running", "done", "failed")
+ESTADOS_ACCION = ("pending", "running", "done", "failed", "cancelled")
 ORIGENES_ACCION = ("manual", "auto")
 
 

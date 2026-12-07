@@ -2008,14 +2008,23 @@ def boton_control(control: dict[str, rx.Var], medida: rx.Var) -> rx.Component:
     return rx.cond(
         control["measure"] == medida,
         rx.button(
-            rx.icon(tag=control["icon"], size=15, class_name=rx.cond(control["active"] == "yes", "ag-girando", "")),
+            # Candado si hay una orden contraria en marcha: así no depende solo del color
+            rx.cond(
+                control["blocked"] == "yes",
+                rx.icon(tag="lock", size=15),
+                rx.icon(tag=control["icon"], size=15, class_name=rx.cond(control["active"] == "yes", "ag-girando", "")),
+            ),
             rx.cond(control["active"] == "yes", control["doing"] + "…", control["label"]),
             on_click=DashboardState.enviar_orden(control["action"]),
-            disabled=control["active"] == "yes",
+            disabled=(control["active"] == "yes") | (control["blocked"] == "yes"),
             size="1",
             variant=rx.cond(control["active"] == "yes", "solid", "soft"),
             color_scheme="green",
-            aria_label=control["label"],
+            aria_label=rx.cond(
+                control["blocked"] == "yes",
+                control["label"] + " (no disponible: hay una orden contraria)",
+                control["label"],
+            ),
         ),
         rx.fragment(),
     )
@@ -2065,12 +2074,31 @@ def fila_orden(orden: dict[str, rx.Var]) -> rx.Component:
                 ("pending", rx.icon(tag="hourglass", size=12)),
                 ("running", rx.icon(tag="loader", size=12, class_name="ag-girando")),
                 ("done", rx.icon(tag="circle-check", size=12)),
+                ("cancelled", rx.icon(tag="ban", size=12)),
                 rx.icon(tag="circle-x", size=12),
             ),
             orden["status_text"],
             color_scheme=rx.match(
-                orden["status"], ("pending", "amber"), ("running", "blue"), ("done", "green"), "red"
+                orden["status"],
+                ("pending", "amber"),
+                ("running", "blue"),
+                ("done", "green"),
+                ("cancelled", "gray"),
+                "red",
             ),
+        ),
+        rx.cond(
+            AuthState.puede_editar & ((orden["status"] == "pending") | (orden["status"] == "running")),
+            rx.button(
+                rx.icon(tag="x", size=12),
+                "Cancelar",
+                on_click=DashboardState.cancelar_orden(orden["id"]),
+                size="1",
+                variant="soft",
+                color_scheme="red",
+                aria_label="Cancelar la orden " + orden["name"],
+            ),
+            rx.fragment(),
         ),
         width="100%",
         align="center",
@@ -2145,7 +2173,9 @@ def tarjeta_control() -> rx.Component:
                         rx.text("Añade sensores para que haya algo que automatizar.", color=colors.MUTED_TEXT, size="2"),
                     ),
                     rx.text(
-                        "La tierra encharcada no se puede corregir: solo se deja de regar y se espera.",
+                        "La tierra encharcada no se puede corregir: solo se deja de regar y se espera. "
+                        "Las órdenes contrarias (calentar y ventilar, nebulizar y ventilar, luces y sombreo) "
+                        "no van a la vez: el botón sale con candado hasta que acabe o canceles la otra.",
                         color=colors.MUTED_TEXT,
                         size="1",
                     ),
@@ -2174,7 +2204,7 @@ def tarjeta_control() -> rx.Component:
                 DashboardState.ordenes_sector.length() > 0,
                 rx.text(
                     "Una orden «Esperando al aparato» se cumple cuando el aparato del sector la recoge "
-                    "(p. ej. el sensor manual de prueba).",
+                    "(p. ej. el sensor manual de prueba). Si no responde, puedes cancelarla.",
                     color=colors.MUTED_TEXT,
                     size="1",
                 ),

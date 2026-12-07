@@ -1,6 +1,6 @@
 """Órdenes a distancia para los aparatos (cabecera X-API-Key).
 
-GET /api/device/actions: órdenes pendientes del sector del aparato.
+GET /api/device/actions: órdenes esperando o en marcha del sector del aparato.
 PATCH /api/actions/{id}: el aparato dice que empieza (running) o termina (done / failed).
 """
 from typing import Literal
@@ -8,7 +8,7 @@ from typing import Literal
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel
 
-from ..db.acciones import AccionNoEncontrada, ClaveIncorrecta, cambiar_estado, ordenes_pendientes
+from ..db.acciones import AccionNoEncontrada, ClaveIncorrecta, cambiar_estado, ordenes_activas
 
 router = APIRouter(tags=["acciones"])
 CABECERA_CLAVE = Header(default="", description="Clave del aparato conectado al sector")
@@ -28,7 +28,7 @@ class CambioEstado(BaseModel):
 @router.get("/device/actions", response_model=list[OrdenSalida])
 def ordenes_del_aparato(x_api_key: str = CABECERA_CLAVE) -> list[OrdenSalida]:
     try:
-        ordenes = ordenes_pendientes(x_api_key)
+        ordenes = ordenes_activas(x_api_key)
     except ClaveIncorrecta as error:
         raise HTTPException(401, str(error))
     return [OrdenSalida(id=o.id, type=o.type, duration_min=o.duration_min, status=o.status) for o in ordenes]

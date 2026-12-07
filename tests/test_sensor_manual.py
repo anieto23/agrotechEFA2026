@@ -131,3 +131,19 @@ def test_la_orden_no_se_sale_del_rango_valido():
 
 def test_orden_sin_sensor_en_el_sector_no_cambia_nada():
     assert sm.aplicar_minuto({"ph": 6.5}, "irrigation") == {}
+
+
+def test_el_aparato_para_las_ordenes_canceladas():
+    en_marcha = [{"id": 1, "type": "irrigation"}, {"id": 2, "type": "heating"}]
+
+    # Agrotech ya solo le manda la 2: la 1 la canceló el agricultor
+    assert sm.ordenes_canceladas(en_marcha, [{"id": 2, "status": "running"}]) == [{"id": 1, "type": "irrigation"}]
+    assert sm.ordenes_canceladas(en_marcha, [{"id": 1}, {"id": 2}]) == []
+
+
+def test_sin_conexion_no_se_cancela_nada(monkeypatch):
+    def sin_red(*args, **kwargs):
+        raise OSError("sin conexión")
+
+    monkeypatch.setattr(sm, "_peticion", sin_red)
+    assert sm.pedir_ordenes("http://127.0.0.1:1", "clave") is None  # None, no lista vacía

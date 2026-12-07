@@ -9,6 +9,7 @@ Sirve para la demo y para probar alertas sin hardware:
 5. También hace de riego, calefacción, luces...: cada 2 s mira si hay órdenes para su sector
    (GET /api/device/actions). Al cumplir una, envía medidas que suben o bajan poco a poco y,
    al acabar, avisa (PATCH /api/actions/{id}). Cada minuto de la orden dura 1 s de reloj.
+   Si el agricultor la cancela, deja de salir en la lista y el aparato la para.
 
     python scripts/sensor_manual.py
     python scripts/sensor_manual.py --url http://127.0.0.1:8000 --nueva-clave
@@ -153,13 +154,19 @@ def aplicar_minuto(valores: dict[str, float], orden: str) -> dict[str, float]:
     return cambios
 
 
-def pedir_ordenes(url: str, clave: str) -> list[dict]:
-    """Órdenes pendientes del sector. Lista vacía si Agrotech no responde: se reintenta luego."""
+def pedir_ordenes(url: str, clave: str) -> list[dict] | None:
+    """Órdenes esperando o en marcha del sector. None si Agrotech no responde: se reintenta luego."""
     try:
         estado, datos = _peticion(f"{url.rstrip('/')}/api/device/actions", clave)
     except OSError:
-        return []
-    return datos if estado == 200 and isinstance(datos, list) else []
+        return None
+    return datos if estado == 200 and isinstance(datos, list) else None
+
+
+def ordenes_canceladas(en_marcha: list[dict], recibidas: list[dict]) -> list[dict]:
+    """Órdenes que el aparato está cumpliendo y Agrotech ya no le manda: el agricultor las canceló."""
+    ids = {orden["id"] for orden in recibidas}
+    return [orden for orden in en_marcha if orden["id"] not in ids]
 
 
 def avisar_estado(url: str, clave: str, orden_id: int, estado: str) -> bool:
@@ -274,9 +281,13 @@ def abrir_ventana(url: str, clave: str) -> None:
 
     def revisar_ordenes() -> None:
         """Recoge las órdenes nuevas del sector cada pocos segundos."""
-        if sensores:
-            for orden in pedir_ordenes(url_var.get(), clave):
-                if avisar_estado(url_var.get(), clave, orden["id"], "running"):
+        recibidas = pedir_ordenes(url_var.get(), clave) if sensores else None
+        if recibidas is not None:
+            for orden in ordenes_canceladas(en_marcha, recibidas):
+                en_marcha.remove(orden)
+                historial.insert(0, f"Orden cancelada: {NOMBRES_ORDEN.get(orden['type'], orden['type'])}")
+            for orden in recibidas:
+                if orden["status"] == "pending" and avisar_estado(url_var.get(), clave, orden["id"], "running"):
                     en_marcha.append({**orden, "faltan": orden["duration_min"]})
                     historial.insert(0, f"Orden recibida: {NOMBRES_ORDEN.get(orden['type'], orden['type'])} "
                                         f"{orden['duration_min']} min")
