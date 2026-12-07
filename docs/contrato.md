@@ -37,7 +37,7 @@ retiene): el sensor se calibra así (`docs/hardware.md`).
 ## Tablas
 `PK` = clave primaria, `FK` = referencia a otra tabla. Todas tienen `id` (int, PK).
 
-**users**: `username` (str, único) · `password_hash` (str, nunca en claro) · `role` (`farmer` agricultor | `technician` técnico, que solo lee) · `created_at` (datetime).
+**users**: `username` (str, único) · `password_hash` (str, nunca en claro) · `role` (`farmer` agricultor | `technician` técnico, que solo lee) · `created_at` (datetime) · `display_name` (str, opcional: nombre que se ve; si falta, el `username`) · `photo` (texto, opcional: foto de perfil como data URL PNG/JPG/WebP de hasta 300 KB).
 
 **parcels**: `owner_id` (FK users) · `name` (str) · `kind` (`indoor` invernadero | `outdoor` campo) · `area_m2` (float > 0) · `shape` (`rectangle` | `square` | `circle` | `polygon` | `drawn` dibujada) · `province`, `municipality` (str, obligatorios al crear; ubicación del widget meteorológico) · `outline` (JSON, solo si es `drawn`: vértices `[[x, y], ...]` en % del plano, 0-100) · `location` (str, opcional) · `lat`, `lon` (float, opcionales) · `created_at`.
 

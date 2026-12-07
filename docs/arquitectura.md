@@ -21,6 +21,7 @@
   sectores rectangulares o con contorno dibujado.
 - `agrotechEFA2026/components/sensor_card.py` contiene la tarjeta reutilizable de lectura.
 - `agrotechEFA2026/components/colors.py` centraliza los colores usados por el panel.
+- `agrotechEFA2026/components/cuenta.py`: botón y ventana «Mi cuenta» (foto, nombre, contraseña, salir); las comprobaciones están en `db/usuarios.py`.
 - `agrotechEFA2026/components/estilo.py` (tarjeta y títulos comunes) y `assets/agrotech.css` (cristal, animaciones y fondo; sin animaciones si el sistema pide reducir movimiento).
 
 El panel trabaja con datos de la cuenta autenticada. Las parcelas y sectores dibujados guardan
