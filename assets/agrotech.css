@@ -364,3 +364,32 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---------- Control a distancia: la medida sube o baja con suavidad ---------- */
+.ag-barra {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.ag-barra-relleno {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 1.6s ease-in-out;
+}
+/* Mientras una orden la cambia, la barra lleva un brillo que avanza */
+.ag-barra-viva {
+  background-image: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.45) 50%, transparent 100%) !important;
+  background-size: 200% 100% !important;
+  animation: ag-brillo 1.4s linear infinite;
+}
+.ag-latido { animation: ag-latido 1.2s ease-in-out infinite; }
+.ag-girando { animation: ag-girar 1.6s linear infinite; }
+@keyframes ag-brillo { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@keyframes ag-latido { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@keyframes ag-girar { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .ag-barra-relleno { transition: none; }
+  .ag-barra-viva, .ag-latido, .ag-girando { animation: none; }
+}

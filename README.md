@@ -92,6 +92,9 @@ documentación interactiva está en http://127.0.0.1:8000/docs.
 | Método y ruta | Qué hace |
 |---|---|
 | `POST /api/sensors/{sensor_id}/data` | Guarda una lectura (cabecera `X-API-Key` del aparato) y crea la alerta si sale del rango |
+| `GET /api/device` | Sensores del sector de esa clave y su última medida |
+| `GET /api/device/actions` | Órdenes que el aparato tiene que hacer (regar, ventilar...) |
+| `PATCH /api/actions/{id}` | El aparato avisa de que empieza (`running`) o termina (`done` / `failed`) una orden |
 
 Ejemplo:
 
@@ -132,6 +135,24 @@ regar), y entonces el aviso se resuelve solo. Mientras el problema siga, no se r
 
 La clave se guarda en `sensor_manual.json` (no se sube); `--nueva-clave` crea otra. Con la app
 arrancada con `--single-port`, la dirección es `http://127.0.0.1:3000`.
+
+### Control a distancia y automatización
+
+Debajo de cada medida del sector hay botones para corregirla. **Invernadero:** regar (humedad
+del suelo), calentar o ventilar (temperatura), nebulizar o ventilar (humedad del aire), encender
+luces o sombrear (luz). **Exterior:** solo regar y sombrear. El pH no se controla, y la tierra
+encharcada tampoco (solo se deja de regar y se espera).
+
+El botón crea una orden «Esperando al aparato». El sensor manual hace también de aparato de
+riego, calefacción, luces...: cada 2 s pide sus órdenes, avisa de que empieza y envía medidas que
+suben o bajan poco a poco (cada minuto de orden dura 1 s; los efectos son de demostración, no
+datos agronómicos). En el panel se ve la barra de la medida moverse con «Subiendo» o «Bajando», y
+la orden pasa a «En marcha» y a «Hecha».
+
+Con **Automatización** activada en el sector, cada aviso nuevo manda solo la orden que lo
+corrige (p. ej. tierra seca → regar), marcada como «Automática». El aviso se guarda igual en el
+historial. La migración `0008` añade `automation` a los sectores y `sector_id`, `origin` y
+`started_at` a las órdenes.
 
 ## Panel de control
 

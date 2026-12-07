@@ -1827,7 +1827,79 @@ def detalle_parcela() -> rx.Component:
     )
 
 
+PASOS_DIBUJO_SECTORES = (
+    (1, "mouse-pointer-click", "Marca los puntos", "Pulsa al menos 3 puntos. Pueden salirse de la parcela."),
+    (2, "square-plus", "Añade el sector", "Se guarda la parte libre de dentro (color fuerte)."),
+    (3, "check-check", "Otro o terminar", "Dibuja más sectores o pulsa «Terminar distribución»."),
+)
+
+
+def guia_dibujo_sectores() -> rx.Component:
+    """Tres pasos con icono; el actual se resalta y los hechos llevan check (no solo color)."""
+
+    def paso(numero: int, icono: str, titulo: str, texto: str) -> rx.Component:
+        actual = DashboardState.paso_dibujo_sectores
+        return rx.hstack(
+            rx.box(
+                rx.cond(actual > numero, rx.icon(tag="check", size=18), rx.icon(tag=icono, size=18)),
+                display="flex",
+                align_items="center",
+                justify_content="center",
+                min_width="38px",
+                height="38px",
+                border_radius="50%",
+                color=rx.cond(actual >= numero, colors.DASHBOARD_BACKGROUND, colors.MUTED_TEXT),
+                background=rx.cond(actual >= numero, colors.PARCEL_STATUS, "transparent"),
+                border=rx.cond(actual == numero, f"3px solid {colors.ACCENT_GOLD}", f"2px solid {colors.BORDER}"),
+            ),
+            rx.vstack(
+                rx.text(f"{numero}. {titulo}", color=colors.TEXT, size="2", weight="bold"),
+                rx.text(texto, color=colors.MUTED_TEXT, size="1"),
+                spacing="0",
+                align="start",
+            ),
+            spacing="3",
+            align="center",
+            padding="10px",
+            border_radius="14px",
+            border=rx.cond(actual == numero, f"1px solid {colors.PARCEL_STATUS}", f"1px solid {colors.BORDER}"),
+            background=rx.cond(actual == numero, colors.SURFACE_HOVER, "transparent"),
+            aria_current=rx.cond(actual == numero, "step", ""),
+            width="100%",
+        )
+
+    return rx.grid(
+        *[paso(*datos) for datos in PASOS_DIBUJO_SECTORES],
+        columns={"initial": "1", "md": "3"},
+        spacing="2",
+        width="100%",
+    )
+
+
+def leyenda_dibujo() -> rx.Component:
+    def muestra(color: str, opacidad: str, texto: str) -> rx.Component:
+        return rx.hstack(
+            rx.box(width="18px", height="12px", border_radius="4px", background=color, opacity=opacidad),
+            rx.text(texto, color=colors.MUTED_TEXT, size="1"),
+            spacing="1",
+            align="center",
+        )
+
+    return rx.hstack(
+        muestra(colors.ACCENT_GOLD, "0.6", "Se guarda"),
+        muestra(colors.ACCENT_GOLD, "0.2", "Fuera de la parcela o encima de otro sector"),
+        muestra(colors.PARCEL_STATUS, "0.5", "Sectores ya dibujados"),
+        spacing="4",
+        wrap="wrap",
+    )
+
+
+def chip_sector_nuevo(sector: dict[str, rx.Var]) -> rx.Component:
+    return rx.badge(rx.icon(tag="square-dashed", size=12), sector["name"], color_scheme="green", size="2")
+
+
 def pantalla_dibujo_sectores() -> rx.Component:
+    primera_vez = (DashboardState.sector_id_redimensionar == "") & (DashboardState.sectores_parcela.length() == 0)
     return rx.vstack(
         rx.button(
             rx.icon(tag="arrow-left", size=16),
@@ -1836,27 +1908,61 @@ def pantalla_dibujo_sectores() -> rx.Component:
             variant="soft",
             align_self="start",
         ),
+        rx.cond(
+            primera_vez,
+            rx.badge(rx.icon(tag="layout-dashboard", size=14), "ÚLTIMO PASO", color_scheme="green", variant="soft"),
+            rx.fragment(),
+        ),
         rx.heading(
             rx.cond(
                 DashboardState.sector_id_redimensionar != "",
                 "Redimensionar sector",
-                "Distribuir sectores",
+                rx.cond(primera_vez, "Divide tu parcela en sectores", "Distribuir sectores"),
             ),
             size="7",
             color=colors.TEXT,
         ),
+        rx.cond(
+            primera_vez,
+            rx.text(
+                "Cada sector puede tener su cultivo, sus sensores y su automatización.",
+                color=colors.MUTED_TEXT,
+                size="3",
+            ),
+            rx.fragment(),
+        ),
         tarjeta(
             rx.vstack(
-                rx.heading(
-                    DashboardState.parcela_seleccionada["name"],
-                    size="4",
-                    color=colors.TEXT,
+                rx.hstack(
+                    rx.icon(tag="map", size=20, color=colors.PARCEL_STATUS),
+                    rx.heading(
+                        DashboardState.parcela_seleccionada["name"],
+                        size="4",
+                        color=colors.TEXT,
+                    ),
+                    align="center",
+                    spacing="2",
                 ),
-                rx.text(
-                    "Marca los vértices en la cuadrícula para definir cada sector. "
-                    "El dibujo se guarda al terminar la distribución.",
-                    color=colors.TEXT,
-                    size="2",
+                rx.cond(
+                    DashboardState.sector_id_redimensionar == "",
+                    guia_dibujo_sectores(),
+                    rx.text(
+                        "Marca los vértices del nuevo contorno y pulsa «Aplicar nuevo contorno».",
+                        color=colors.TEXT,
+                        size="2",
+                    ),
+                ),
+                leyenda_dibujo(),
+                rx.cond(
+                    DashboardState.sectores_dibujados_temporales.length() > 0,
+                    rx.hstack(
+                        rx.text("Nuevos:", color=colors.MUTED_TEXT, size="2"),
+                        rx.foreach(DashboardState.sectores_dibujados_temporales, chip_sector_nuevo),
+                        spacing="2",
+                        wrap="wrap",
+                        align="center",
+                    ),
+                    rx.fragment(),
                 ),
                 formulario_dibujo_sectores(),
                 spacing="3",
@@ -1871,6 +1977,50 @@ def pantalla_dibujo_sectores() -> rx.Component:
     )
 
 
+def barra_medida(lectura: dict[str, rx.Var]) -> rx.Component:
+    """Barra que se llena o vacía con suavidad cuando llegan medidas nuevas (ver agrotech.css)."""
+    return rx.vstack(
+        rx.box(
+            rx.box(
+                class_name=rx.cond(lectura["trend"] != "", "ag-barra-relleno ag-barra-viva", "ag-barra-relleno"),
+                width=lectura["percent"] + "%",
+                background=lectura["color"],
+            ),
+            class_name="ag-barra",
+            role="progressbar",
+            aria_label=lectura["name"],
+            aria_valuenow=lectura["percent"],
+            aria_valuemin="0",
+            aria_valuemax="100",
+        ),
+        rx.match(
+            lectura["trend"],
+            ("up", rx.badge(rx.icon(tag="arrow-up", size=12), "Subiendo", color_scheme="green", class_name="ag-latido")),
+            ("down", rx.badge(rx.icon(tag="arrow-down", size=12), "Bajando", color_scheme="blue", class_name="ag-latido")),
+            rx.fragment(),
+        ),
+        spacing="2",
+        width="100%",
+    )
+
+
+def boton_control(control: dict[str, rx.Var], medida: rx.Var) -> rx.Component:
+    return rx.cond(
+        control["measure"] == medida,
+        rx.button(
+            rx.icon(tag=control["icon"], size=15, class_name=rx.cond(control["active"] == "yes", "ag-girando", "")),
+            rx.cond(control["active"] == "yes", control["doing"] + "…", control["label"]),
+            on_click=DashboardState.enviar_orden(control["action"]),
+            disabled=control["active"] == "yes",
+            size="1",
+            variant=rx.cond(control["active"] == "yes", "solid", "soft"),
+            color_scheme="green",
+            aria_label=control["label"],
+        ),
+        rx.fragment(),
+    )
+
+
 def tarjeta_lectura(lectura: dict[str, rx.Var]) -> rx.Component:
     return sensor_card(
         lectura["name"],
@@ -1879,6 +2029,162 @@ def tarjeta_lectura(lectura: dict[str, rx.Var]) -> rx.Component:
         lectura["limits"],
         lectura["icon"],
         lectura["color"],
+        "Simulado",
+        rx.cond(lectura["value"] != "", barra_medida(lectura), rx.fragment()),
+        rx.cond(
+            AuthState.puede_editar,
+            rx.hstack(
+                rx.foreach(DashboardState.controles_sector, lambda control: boton_control(control, lectura["type"])),
+                spacing="2",
+                wrap="wrap",
+            ),
+            rx.fragment(),
+        ),
+    )
+
+
+def fila_orden(orden: dict[str, rx.Var]) -> rx.Component:
+    return rx.hstack(
+        rx.icon(
+            tag=orden["icon"],
+            size=18,
+            color=colors.ACCENT_WATER,
+            class_name=rx.cond(orden["status"] == "running", "ag-girando", ""),
+        ),
+        rx.vstack(
+            rx.text(orden["name"], " · ", orden["minutes"], " min", color=colors.TEXT, size="2", weight="medium"),
+            rx.text(orden["when"], color=colors.MUTED_TEXT, size="1"),
+            spacing="0",
+            align="start",
+        ),
+        rx.spacer(),
+        rx.badge(orden["origin"], color_scheme=rx.cond(orden["origin"] == "Automática", "purple", "gray")),
+        rx.badge(
+            rx.match(
+                orden["status"],
+                ("pending", rx.icon(tag="hourglass", size=12)),
+                ("running", rx.icon(tag="loader", size=12, class_name="ag-girando")),
+                ("done", rx.icon(tag="circle-check", size=12)),
+                rx.icon(tag="circle-x", size=12),
+            ),
+            orden["status_text"],
+            color_scheme=rx.match(
+                orden["status"], ("pending", "amber"), ("running", "blue"), ("done", "green"), "red"
+            ),
+        ),
+        width="100%",
+        align="center",
+        spacing="2",
+        wrap="wrap",
+    )
+
+
+def regla_automatizacion(regla: dict[str, rx.Var]) -> rx.Component:
+    return rx.hstack(
+        rx.text(regla["when"], color=colors.TEXT, size="2"),
+        rx.icon(tag="arrow-right", size=14, color=colors.MUTED_TEXT),
+        rx.icon(tag=regla["icon"], size=14, color=colors.ACCENT_WATER),
+        rx.text(regla["do"], color=colors.TEXT, size="2", weight="medium"),
+        align="center",
+        spacing="2",
+    )
+
+
+def tarjeta_control() -> rx.Component:
+    """Automatización del sector y últimas órdenes (manuales y automáticas)."""
+    return tarjeta(
+        rx.vstack(
+            titulo_seccion("bot", "Control a distancia", colors.ACCENT_WATER, tamano="4"),
+            rx.text(
+                rx.cond(
+                    DashboardState.parcela_seleccionada["kind"] == "indoor",
+                    "Invernadero: se puede regar, calentar, ventilar, nebulizar, encender luces y sombrear. "
+                    "El pH no se controla a distancia.",
+                    "Exterior: solo se puede regar y sombrear; la temperatura del campo no se controla.",
+                ),
+                color=colors.MUTED_TEXT,
+                size="2",
+            ),
+            rx.cond(
+                AuthState.puede_editar,
+                rx.vstack(
+                    rx.hstack(
+                        rx.switch(
+                            checked=DashboardState.automatizacion_activa,
+                            on_change=DashboardState.cambiar_automatizacion,
+                            color_scheme="green",
+                            aria_label="Automatización del sector",
+                        ),
+                        rx.text(
+                            "Automatización ",
+                            rx.cond(DashboardState.automatizacion_activa, "activada", "desactivada"),
+                            color=colors.TEXT,
+                            size="3",
+                            weight="bold",
+                        ),
+                        align="center",
+                        spacing="3",
+                    ),
+                    rx.text(
+                        "Cuando llegue un aviso, la app enviará sola la orden que lo corrige. "
+                        "El aviso se guarda igual en el historial.",
+                        color=colors.MUTED_TEXT,
+                        size="2",
+                    ),
+                    rx.cond(
+                        DashboardState.reglas_automatizacion_sector.length() > 0,
+                        rx.vstack(
+                            rx.foreach(DashboardState.reglas_automatizacion_sector, regla_automatizacion),
+                            spacing="1",
+                            padding="10px",
+                            border_radius="12px",
+                            border=f"1px solid {colors.BORDER}",
+                            width="100%",
+                            opacity=rx.cond(DashboardState.automatizacion_activa, "1", "0.6"),
+                        ),
+                        rx.text("Añade sensores para que haya algo que automatizar.", color=colors.MUTED_TEXT, size="2"),
+                    ),
+                    rx.text(
+                        "La tierra encharcada no se puede corregir: solo se deja de regar y se espera.",
+                        color=colors.MUTED_TEXT,
+                        size="1",
+                    ),
+                    spacing="2",
+                    align="start",
+                    width="100%",
+                ),
+                rx.fragment(),
+            ),
+            rx.cond(
+                DashboardState.error_orden != "",
+                rx.callout(DashboardState.error_orden, icon="triangle_alert", color_scheme="red", width="100%"),
+                rx.fragment(),
+            ),
+            rx.heading("Órdenes recientes", size="3", color=colors.TEXT),
+            rx.cond(
+                DashboardState.ordenes_sector.length() > 0,
+                rx.vstack(rx.foreach(DashboardState.ordenes_sector, fila_orden), spacing="3", width="100%"),
+                rx.text(
+                    "Todavía no hay órdenes. Usa los botones de cada medida (Regar, Ventilar...).",
+                    color=colors.MUTED_TEXT,
+                    size="2",
+                ),
+            ),
+            rx.cond(
+                DashboardState.ordenes_sector.length() > 0,
+                rx.text(
+                    "Una orden «Esperando al aparato» se cumple cuando el aparato del sector la recoge "
+                    "(p. ej. el sensor manual de prueba).",
+                    color=colors.MUTED_TEXT,
+                    size="1",
+                ),
+                rx.fragment(),
+            ),
+            spacing="3",
+            align="start",
+            width="100%",
+        ),
+        width="100%",
     )
 
 
@@ -2247,6 +2553,7 @@ def detalle_sector() -> rx.Component:
             ),
             rx.fragment(),
         ),
+        rx.cond(DashboardState.lecturas_sector.length() > 0, tarjeta_control(), rx.fragment()),
         rx.cond(
             AuthState.puede_editar & (DashboardState.lecturas_sector.length() > 0),
             tarjeta_limites_aviso(),

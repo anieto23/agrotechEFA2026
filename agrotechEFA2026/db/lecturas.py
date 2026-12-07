@@ -9,6 +9,7 @@ from typing import Optional
 
 from sqlmodel import Session, select
 
+from .acciones import automatizar
 from .consultas import evaluar_estado, limites_sensor
 from .models import TIPOS_MEDIDA, Alert, Parcel, Sector, Sensor, SensorData
 from .seguridad import hash_api_key
@@ -38,6 +39,7 @@ class SensorDelAparato:
     sensor_id: int
     type: str
     unit: str
+    value: Optional[float] = None  # última lectura: el aparato de prueba sigue desde ahí
 
 
 @dataclass
@@ -45,6 +47,15 @@ class Aparato:
     parcel_name: str
     sector_name: str
     sensors: list[SensorDelAparato]
+
+
+def _ultimo_valor(s: Session, sensor_id: int) -> Optional[float]:
+    return s.exec(
+        select(SensorData.value)
+        .where(SensorData.sensor_id == sensor_id)
+        .order_by(SensorData.timestamp.desc())
+        .limit(1)
+    ).first()
 
 
 def aparato_por_clave(clave: str) -> Aparato:
@@ -65,7 +76,10 @@ def aparato_por_clave(clave: str) -> Aparato:
         return Aparato(
             parcel_name=parcela.name,
             sector_name=sector.name,
-            sensors=[SensorDelAparato(sensor.id, sensor.type, sensor.unit) for sensor in sensores],
+            sensors=[
+                SensorDelAparato(sensor.id, sensor.type, sensor.unit, _ultimo_valor(s, sensor.id))
+                for sensor in sensores
+            ],
         )
 
 
@@ -116,6 +130,7 @@ def _alerta_si_hace_falta(s: Session, sensor: Sensor, sector: Sector, lectura: S
         message=_mensaje_alerta(sensor, lectura.value, minimo, maximo),
     )
     s.add(alerta)
+    automatizar(s, sensor, sector, tipo)  # el aviso se guarda igual en el historial
     return alerta
 
 

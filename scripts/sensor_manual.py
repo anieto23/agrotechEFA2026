@@ -6,6 +6,9 @@ Sirve para la demo y para probar alertas sin hardware:
 3. «Comprobar» pregunta a Agrotech qué sensores tiene ese sector (GET /api/device).
 4. Se elige la medida, se escribe el valor y «Enviar» lo manda como un sensor real
    (POST /api/sensors/{sensor_id}/data con sensor_id, timestamp, type, value y unit).
+5. También hace de riego, calefacción, luces...: cada 2 s mira si hay órdenes para su sector
+   (GET /api/device/actions). Al cumplir una, envía medidas que suben o bajan poco a poco y,
+   al acabar, avisa (PATCH /api/actions/{id}). Cada minuto de la orden dura 1 s de reloj.
 
     python scripts/sensor_manual.py
     python scripts/sensor_manual.py --url http://127.0.0.1:8000 --nueva-clave
@@ -29,6 +32,37 @@ NOMBRES = {
     "light": "Luz",
     "ph": "pH del suelo",
 }
+
+# Cuánto cambia cada medida por minuto mientras se cumple una orden. Son valores de
+# demostración, no datos agronómicos: solo sirven para ver en el panel cómo responde la parcela.
+EFECTOS_POR_MINUTO = {
+    "irrigation": {"soil_moisture": 3.0},
+    "heating": {"temperature": 0.6},
+    "ventilation": {"temperature": -0.6, "air_humidity": -2.0},
+    "misting": {"air_humidity": 3.0, "temperature": -0.2},
+    "lighting": {"light": 2500.0},
+    "shading": {"light": -4000.0, "temperature": -0.2},
+}
+NOMBRES_ORDEN = {
+    "irrigation": "Regar",
+    "heating": "Calentar",
+    "ventilation": "Ventilar",
+    "misting": "Nebulizar",
+    "lighting": "Encender luces",
+    "shading": "Sombrear",
+}
+# Límites válidos de cada medida (los mismos que acepta la API)
+LIMITES = {
+    "temperature": (-10.0, 50.0),
+    "air_humidity": (0.0, 100.0),
+    "soil_moisture": (0.0, 100.0),
+    "light": (0.0, 120000.0),
+    "ph": (0.0, 14.0),
+}
+# Si el sensor aún no tiene ninguna lectura, la orden empieza desde aquí
+VALOR_INICIAL = {"temperature": 20.0, "air_humidity": 60.0, "soil_moisture": 40.0, "light": 20000.0, "ph": 6.5}
+SEGUNDOS_POR_MINUTO = 1.0
+SEGUNDOS_ENTRE_CONSULTAS = 2.0
 
 
 # ---------- Lógica (sin ventana, para poder probarla) ----------
@@ -107,6 +141,42 @@ def enviar_lectura(url: str, clave: str, lectura: dict) -> str:
     return f"Aviso creado: {alerta['message']}" if alerta else "Recibida: dentro de lo normal."
 
 
+def aplicar_minuto(valores: dict[str, float], orden: str) -> dict[str, float]:
+    """Medidas que cambian tras un minuto de la orden, ya recortadas a su rango válido."""
+    cambios = {}
+    for tipo, paso in EFECTOS_POR_MINUTO.get(orden, {}).items():
+        if tipo not in valores:
+            continue  # el sector no tiene ese sensor
+        minimo, maximo = LIMITES[tipo]
+        nuevo = min(max(valores[tipo] + paso, minimo), maximo)
+        cambios[tipo] = round(nuevo) if tipo == "light" else round(nuevo, 1)
+    return cambios
+
+
+def pedir_ordenes(url: str, clave: str) -> list[dict]:
+    """Órdenes pendientes del sector. Lista vacía si Agrotech no responde: se reintenta luego."""
+    try:
+        estado, datos = _peticion(f"{url.rstrip('/')}/api/device/actions", clave)
+    except OSError:
+        return []
+    return datos if estado == 200 and isinstance(datos, list) else []
+
+
+def avisar_estado(url: str, clave: str, orden_id: int, estado: str) -> bool:
+    """Dice a Agrotech que la orden empieza (running) o termina (done / failed)."""
+    req = urllib.request.Request(
+        f"{url.rstrip('/')}/api/actions/{orden_id}",
+        data=json.dumps({"status": estado}).encode(),
+        headers={"Content-Type": "application/json", "X-API-Key": clave},
+        method="PATCH",
+    )
+    try:
+        urllib.request.urlopen(req, timeout=10).close()
+        return True
+    except OSError:
+        return False
+
+
 # ---------- Ventana ----------
 
 def abrir_ventana(url: str, clave: str) -> None:
@@ -120,6 +190,8 @@ def abrir_ventana(url: str, clave: str) -> None:
     marco.pack(fill="both", expand=True)
     marco.columnconfigure(1, weight=1)
     sensores: dict[str, dict] = {}
+    valores: dict[str, float] = {}  # última medida de cada tipo: las órdenes siguen desde aquí
+    en_marcha: list[dict] = []  # órdenes que se están cumpliendo, con los minutos que faltan
 
     def fila(n: int, etiqueta: str, widget) -> None:
         ttk.Label(marco, text=etiqueta).grid(row=n, column=0, sticky="w", pady=4, padx=(0, 8))
@@ -165,9 +237,12 @@ def abrir_ventana(url: str, clave: str) -> None:
             estado_var.set(str(error))
             return
         sensores.clear()
+        valores.clear()
         for sensor in aparato["sensors"]:
             nombre = f"{NOMBRES.get(sensor['type'], sensor['type'])} ({sensor['unit']})"
             sensores[nombre] = sensor
+            valor = sensor.get("value")
+            valores[sensor["type"]] = valor if valor is not None else VALOR_INICIAL.get(sensor["type"], 0.0)
         lista["values"] = list(sensores)
         if sensores:
             lista.current(0)
@@ -189,13 +264,50 @@ def abrir_ventana(url: str, clave: str) -> None:
             estado_var.set(str(error))
             return
         estado_var.set(mensaje)
+        valores[sensor["type"]] = lectura["value"]
         historial.insert(0, f"{lectura['timestamp'][11:19]}  {medida_var.get()}: {lectura['value']:g}  → {mensaje}")
         valor_var.set("")
         caja_valor.focus_set()
 
+    def sensor_de(tipo: str) -> dict | None:
+        return next((x for x in sensores.values() if x["type"] == tipo), None)
+
+    def revisar_ordenes() -> None:
+        """Recoge las órdenes nuevas del sector cada pocos segundos."""
+        if sensores:
+            for orden in pedir_ordenes(url_var.get(), clave):
+                if avisar_estado(url_var.get(), clave, orden["id"], "running"):
+                    en_marcha.append({**orden, "faltan": orden["duration_min"]})
+                    historial.insert(0, f"Orden recibida: {NOMBRES_ORDEN.get(orden['type'], orden['type'])} "
+                                        f"{orden['duration_min']} min")
+        raiz.after(int(SEGUNDOS_ENTRE_CONSULTAS * 1000), revisar_ordenes)
+
+    def avanzar_ordenes() -> None:
+        """Cada segundo pasa un «minuto» de cada orden y envía las medidas que cambian."""
+        for orden in list(en_marcha):
+            nombre = NOMBRES_ORDEN.get(orden["type"], orden["type"])
+            for tipo, valor in aplicar_minuto(valores, orden["type"]).items():
+                valores[tipo] = valor
+                try:
+                    enviar_lectura(url_var.get(), clave, construir_lectura(sensor_de(tipo), valor))
+                except ValueError as error:
+                    estado_var.set(str(error))
+            orden["faltan"] -= 1
+            estado_var.set(f"{nombre}: quedan {orden['faltan']} min · " + ", ".join(
+                f"{NOMBRES.get(t, t).split(' (')[0]} {v:g}" for t, v in valores.items()
+                if t in EFECTOS_POR_MINUTO.get(orden["type"], {})
+            ))
+            if orden["faltan"] <= 0:
+                en_marcha.remove(orden)
+                avisar_estado(url_var.get(), clave, orden["id"], "done")
+                historial.insert(0, f"Orden terminada: {nombre}")
+        raiz.after(int(SEGUNDOS_POR_MINUTO * 1000), avanzar_ordenes)
+
     ttk.Button(marco, text="Comprobar", command=comprobar).grid(row=4, column=1, sticky="w")
     ttk.Button(marco, text="Enviar", command=enviar).grid(row=7, column=1, sticky="w")
     caja_valor.bind("<Return>", enviar)
+    revisar_ordenes()
+    avanzar_ordenes()
     raiz.mainloop()
 
 

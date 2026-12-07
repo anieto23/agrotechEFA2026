@@ -47,7 +47,7 @@ retiene): el sensor se calibra así (`docs/hardware.md`).
 
 **crop_ranges** (óptimos por cultivo y magnitud): `crop_id` (FK crops) · `type` (tipo de medida) · `optimal_min`, `optimal_max` (float) · `source` (str, **obligatorio**: de dónde sale el dato). Único por (`crop_id`, `type`). Se usa una tabla aparte para poder añadir magnitudes nuevas sin cambiar el esquema.
 
-**sectors** (zonas de la parcela): `parcel_id` (FK parcels) · `name` (str: «Sector 1», «Sector 2»…) · `crop_id` (FK crops, opcional: vacío = sin cultivo) · `custom_crop` (str, opcional: cultivo escrito por el agricultor que no está en la lista; sin datos de la FAO, solo se usa si `crop_id` está vacío) · `left_pct`, `top_pct`, `width_pct`, `height_pct` (float, % del plano desde la esquina superior izquierda) · `outline` (JSON opcional: vértices `[[x, y], ...]` en % para sectores dibujados; si está vacío se usan los límites rectangulares) · `api_key_hash` (str: la clave del aparato se guarda con hash) · `active` (bool).
+**sectors** (zonas de la parcela): `parcel_id` (FK parcels) · `name` (str: «Sector 1», «Sector 2»…) · `crop_id` (FK crops, opcional: vacío = sin cultivo) · `custom_crop` (str, opcional: cultivo escrito por el agricultor que no está en la lista; sin datos de la FAO, solo se usa si `crop_id` está vacío) · `left_pct`, `top_pct`, `width_pct`, `height_pct` (float, % del plano desde la esquina superior izquierda) · `outline` (JSON opcional: vértices `[[x, y], ...]` en % para sectores dibujados; si está vacío se usan los límites rectangulares) · `api_key_hash` (str: la clave del aparato se guarda con hash) · `active` (bool) · `automation` (bool, `false` por defecto: con ella activa, cada aviso nuevo manda solo la orden que lo corrige).
 
 **sensors**: `sector_id` (FK sectors) · `type` · `unit` · `description` (str) · `threshold_low`, `threshold_high` (float, opcionales: si están vacíos se usan los óptimos del cultivo del sector) · `active` (bool). Único por (`sector_id`, `type`).
 
@@ -55,18 +55,19 @@ retiene): el sensor se calibra así (`docs/hardware.md`).
 
 **alerts**: `sensor_id` (FK sensors) · `timestamp` · `type` (`LOW` | `HIGH`) · `message` (str) · `acknowledged` (bool: visto, sale de la lista de avisos) · `resolved` (bool: la medida volvió a lo normal; mientras sea `false` no se crea otra alerta igual de ese sensor) · `resolved_at` (datetime, opcional: cuándo se resolvió).
 
-**actions** (órdenes desde la app): `parcel_id` (FK parcels) · `user_id` (FK users) · `type` (ver abajo) · `duration_min` (int, opcional) · `status` (`pending` | `done` | `failed`) · `created_at` · `done_at` (opcional).
+**actions** (órdenes desde la app): `parcel_id` (FK parcels) · `sector_id` (FK sectors, opcional: vacío = para toda la parcela) · `user_id` (FK users) · `type` (ver abajo) · `duration_min` (int, opcional; 10 por defecto) · `status` (`pending` | `running` | `done` | `failed`) · `origin` (`manual` botón | `auto` automatización) · `created_at` · `started_at`, `done_at` (opcionales). No se crea otra orden igual en un sector mientras haya una `pending` o `running`.
 
 ### Acciones permitidas según el tipo de parcela
-| `type` | `indoor` | `outdoor` |
-|---|---|---|
-| `irrigation` (riego) | sí | sí |
-| `shading` (sombreo) | sí | sí |
-| `ventilation` (ventilación) | sí | no |
-| `heating` (calefacción) | sí | no |
-| `misting` (nebulización) | sí | no |
+| `type` | `indoor` | `outdoor` | Corrige |
+|---|---|---|---|
+| `irrigation` (riego) | sí | sí | humedad del suelo baja |
+| `shading` (sombreo) | sí | sí | demasiada luz |
+| `ventilation` (ventilación) | sí | no | calor o aire muy húmedo |
+| `heating` (calefacción) | sí | no | frío |
+| `misting` (nebulización) | sí | no | aire seco |
+| `lighting` (luces) | sí | no | poca luz |
 
-Si se pide una acción que no vale para esa parcela, la API responde `422` y la interfaz ni siquiera muestra el botón. Solo `farmer` puede crear acciones.
+El pH no tiene orden, y la tierra encharcada tampoco (solo se deja de regar). La tabla está en `CORRECCIONES` de `db/models.py`. Si se pide una acción que no vale para esa parcela, se rechaza y la interfaz ni siquiera muestra el botón. Solo `farmer` puede crear acciones.
 
 ## Endpoints (API REST, prefijo `/api`)
 Auth: `Authorization: Bearer <token>` salvo donde se indica.
@@ -78,13 +79,13 @@ Auth: `Authorization: Bearer <token>` salvo donde se indica.
 | `GET /parcels/{id}` | farmer, technician | Parcela con sus sectores, sensores y última lectura |
 | `GET /parcels/{id}/sensors` | farmer, technician | Sensores de la parcela (lista plana, como en las bases) |
 | `POST /sensors/{sensor_id}/data` | aparato (cabecera `X-API-Key`, sin token) | Guarda una lectura y evalúa las alertas |
-| `GET /device` | aparato (`X-API-Key`) | `{parcel_name, sector_name, sensors: [{sensor_id, type, unit}]}`: a qué sensores puede enviar. `401` si la clave no está conectada |
+| `GET /device` | aparato (`X-API-Key`) | `{parcel_name, sector_name, sensors: [{sensor_id, type, unit, value}]}`: a qué sensores puede enviar y su última medida (`null` si no hay). `401` si la clave no está conectada |
 | `GET /sensors/{sensor_id}/data?from=&to=&limit=` | farmer, technician | Histórico (`limit` por defecto 500, máximo 5000) |
 | `GET /dashboard` | farmer, technician | Última lectura por sensor, estado frente al óptimo y alertas sin leer |
 | `GET /crops` | farmer, technician | Cultivos con sus rangos óptimos |
 | `POST /parcels/{id}/actions` | farmer | `{type, duration_min}` → acción en `pending` |
-| `GET /parcels/{id}/actions?status=pending` | aparato o simulador (`X-API-Key` de un sector de la parcela) | Acciones por ejecutar |
-| `PATCH /actions/{id}` | aparato o simulador (`X-API-Key`) | `{status: "done" \| "failed"}` |
+| `GET /device/actions` | aparato o simulador (`X-API-Key`) | Órdenes `pending` de su sector y de toda la parcela: `[{id, type, duration_min, status}]`, de la más antigua a la más nueva |
+| `PATCH /actions/{id}` | aparato o simulador (`X-API-Key`) | `{status: "running" \| "done" \| "failed"}`: empieza o termina la orden. `401` si es de otro sector, `409` si el paso no vale (p. ej. de `done` a `running`) |
 | `WS /ws/parcels/{id}` | opcional | Lecturas en tiempo real |
 
 **Errores:** `401` sin token o clave incorrecta · `403` rol sin permiso o parcela ajena · `404` no existe · `422` datos no válidos (tipo, rango, fecha, acción no permitida). El cuerpo siempre es `{"detail": "<motivo en español>"}`.
@@ -137,7 +138,13 @@ alertas_pendientes(usuario_id: int) -> list[Alert]
 alertas_pendientes_con_origen(usuario_id: int) -> list[AlertaConOrigen]   # incluye parcela y sector para enlazar al origen
 datos_panel(usuario_id: int) -> DatosPanel   # parcelas, sectores, lecturas, alertas y cultivos de una vez (el panel usa esta: con Supabase cada consulta suelta cuesta ~60 ms)
 marcar_alerta_leida(usuario_id: int, alerta_id: int) -> None
-crear_accion(usuario_id: int, parcela_id: int, tipo: str, duracion_min: int | None) -> Action
+crear_accion(usuario_id: int, parcela_id: int, tipo: str, duracion_min: int | None = None, sector_id: int | None = None) -> Action
+acciones_sector(usuario_id: int, sector_id: int, limite: int = 8) -> list[Action]   # últimas órdenes, la más nueva primero
+cambiar_automatizacion(usuario_id: int, sector_id: int, activa: bool) -> Sector
+
+# db/acciones.py (lo usa la API del aparato)
+acciones_posibles(tipo_parcela: str, medida: str) -> list[str]   # botones bajo cada medida
+accion_correctora(tipo_parcela: str, medida: str, tipo_alerta: str) -> str | None   # "LOW" en soil_moisture -> "irrigation"
 ```
 Si los datos no son válidos o el usuario no tiene permiso, lanzan `ValueError` o `PermissionError` con un mensaje en español, listo para mostrarlo en pantalla.
 

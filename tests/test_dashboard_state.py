@@ -9,6 +9,9 @@ from sqlmodel import Session
 from agrotechEFA2026.db import consultas
 from agrotechEFA2026.db.models import Alert, Sensor, SensorData, Sector
 from agrotechEFA2026.state.dashboard_state import (
+    porcentaje_barra,
+    reglas_automatizacion,
+    tendencia,
     _mapear_aviso_historial,
     formatear_fecha_hora,
     CULTIVOS,
@@ -953,3 +956,30 @@ def test_estado_de_cada_aviso_del_historial(visto, resuelto, estado):
     assert fila["severity"] == "danger"
     assert fila["url"] == "/parcelas/1/sectores/2"
     assert fila["resolved_when"] == ("7 dic 2026, 21:00" if resuelto else "")
+
+
+# ---------- Control a distancia en el panel ----------
+
+@pytest.mark.parametrize(("tipo", "valor", "esperado"), [
+    ("soil_moisture", "35", "35.0"),
+    ("temperature", "22.5", "50.0"),  # escala de 0 a 45 ºC
+    ("soil_moisture", "150", "100.0"),  # nunca se sale de la barra
+    ("light", "", "0"),  # sin lectura
+])
+def test_porcentaje_de_la_barra(tipo, valor, esperado):
+    assert porcentaje_barra(tipo, valor) == esperado
+
+
+def test_tendencia_segun_la_orden_en_marcha():
+    assert tendencia("soil_moisture", {"irrigation"}) == "up"
+    assert tendencia("temperature", {"ventilation"}) == "down"
+    assert tendencia("air_humidity", {"ventilation"}) == "down"
+    assert tendencia("ph", {"irrigation"}) == ""
+
+
+def test_reglas_de_automatizacion_de_exterior_e_interior():
+    exterior = reglas_automatizacion("outdoor", ["soil_moisture", "temperature", "light", "ph"])
+    assert [(r["when"], r["do"]) for r in exterior] == [("Tierra seca", "Regar"), ("Demasiada luz", "Sombrear")]
+
+    interior = reglas_automatizacion("indoor", ["temperature"])
+    assert [(r["when"], r["do"]) for r in interior] == [("Hace frío", "Calentar"), ("Hace calor", "Ventilar")]

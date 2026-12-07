@@ -12,6 +12,7 @@ def sensor_card(
     icon: str,
     color: str,
     badge: str = "Simulado",
+    *extra: rx.Component,
 ) -> rx.Component:
     """Tarjeta para mostrar la lectura de un sensor."""
 
@@ -55,6 +56,7 @@ def sensor_card(
                 align="start",
                 spacing="2",
             ),
+            *extra,
             width="100%",
             spacing="4",
             align="start",

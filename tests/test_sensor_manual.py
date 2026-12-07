@@ -108,3 +108,26 @@ def test_sin_app_en_marcha_lo_dice_claro(monkeypatch):
     monkeypatch.setattr(sm, "_peticion", sin_conexion)
     with pytest.raises(ValueError, match="en marcha"):
         sm.pedir_aparato("http://127.0.0.1:9", "x" * 32)
+
+
+# ---------- Órdenes: el aparato de prueba hace de riego, calefacción, luces... ----------
+
+def test_regar_sube_la_humedad_del_suelo_poco_a_poco():
+    valores = {"soil_moisture": 30.0, "temperature": 22.0}
+
+    assert sm.aplicar_minuto(valores, "irrigation") == {"soil_moisture": 33.0}  # solo el suelo
+
+
+def test_ventilar_baja_temperatura_y_humedad_del_aire():
+    assert sm.aplicar_minuto({"temperature": 30.0, "air_humidity": 80.0}, "ventilation") == {
+        "temperature": 29.4, "air_humidity": 78.0,
+    }
+
+
+def test_la_orden_no_se_sale_del_rango_valido():
+    assert sm.aplicar_minuto({"soil_moisture": 99.0}, "irrigation") == {"soil_moisture": 100.0}
+    assert sm.aplicar_minuto({"light": 1000.0}, "shading") == {"light": 0}
+
+
+def test_orden_sin_sensor_en_el_sector_no_cambia_nada():
+    assert sm.aplicar_minuto({"ph": 6.5}, "irrigation") == {}

@@ -10,8 +10,9 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from sqlalchemy import delete
-from sqlmodel import Session, col, func, select
+from sqlmodel import Session, col, func, or_, select
 
+from . import acciones
 from .models import (
     ACCIONES_POR_TIPO,
     FORMAS_PARCELA,
@@ -472,6 +473,7 @@ def eliminar_sector(usuario_id: int, sector_id: int) -> None:
     with sesion() as s:
         sector, _ = _sector_editable(s, usuario_id, sector_id)
         sensores = select(Sensor.id).where(Sensor.sector_id == sector.id)
+        s.exec(delete(Action).where(Action.sector_id == sector.id))
         s.exec(delete(Alert).where(col(Alert.sensor_id).in_(sensores)))
         s.exec(delete(SensorData).where(col(SensorData.sensor_id).in_(sensores)))
         s.exec(delete(Sensor).where(col(Sensor.id).in_(sensores)))
@@ -806,8 +808,17 @@ def marcar_alerta_leida(usuario_id: int, alerta_id: int) -> None:
 
 # ---------- Acciones ----------
 
-def crear_accion(usuario_id: int, parcela_id: int, tipo: str, duracion_min: Optional[int] = None) -> Action:
-    """Orden para el aparato o el simulador (regar, ventilar...). Queda pendiente hasta que la ejecute."""
+def crear_accion(
+    usuario_id: int,
+    parcela_id: int,
+    tipo: str,
+    duracion_min: Optional[int] = None,
+    sector_id: Optional[int] = None,
+) -> Action:
+    """Orden para el aparato o el simulador (regar, ventilar...). Queda pendiente hasta que la ejecute.
+
+    Con `sector_id` la recoge solo el aparato de ese sector; sin él, los de toda la parcela.
+    """
     with sesion() as s:
         parcela = _parcela_editable(s, usuario_id, parcela_id)
         permitidas = ACCIONES_POR_TIPO[parcela.kind]
@@ -816,7 +827,50 @@ def crear_accion(usuario_id: int, parcela_id: int, tipo: str, duracion_min: Opti
             raise ValueError(f"En una parcela de {donde} solo se puede: {', '.join(permitidas)}.")
         if duracion_min is not None and not 1 <= duracion_min <= DURACION_MAXIMA_MIN:
             raise ValueError(f"La duración debe estar entre 1 y {DURACION_MAXIMA_MIN} minutos.")
-        accion = Action(parcel_id=parcela.id, user_id=usuario_id, type=tipo, duration_min=duracion_min)
+        if sector_id is not None:
+            sector = s.get(Sector, sector_id)
+            if sector is None or sector.parcel_id != parcela.id:
+                raise ValueError("El sector no es de esta parcela.")
+            if acciones.orden_activa(s, sector_id, tipo):
+                raise ValueError("Ya hay una orden igual esperando o en marcha en este sector.")
+        accion = Action(
+            parcel_id=parcela.id, sector_id=sector_id, user_id=usuario_id, type=tipo, duration_min=duracion_min
+        )
         s.add(accion)
         s.commit()
+        s.refresh(accion)
         return accion
+
+
+def cambiar_automatizacion(usuario_id: int, sector_id: int, activa: bool) -> Sector:
+    """Activa o quita la automatización: los avisos nuevos del sector mandan solos su orden."""
+    with sesion() as s:
+        sector, _ = _sector_editable(s, usuario_id, sector_id)
+        sector.automation = bool(activa)
+        s.add(sector)
+        s.commit()
+        s.refresh(sector)
+        return sector
+
+
+LIMITE_ACCIONES_SECTOR = 8
+
+
+def acciones_sector(usuario_id: int, sector_id: int, limite: int = LIMITE_ACCIONES_SECTOR) -> list[Action]:
+    """Últimas órdenes del sector (también las de toda su parcela), de la más nueva a la más vieja."""
+    with sesion() as s:
+        sector = s.get(Sector, sector_id)
+        if sector is None:
+            raise ValueError("El sector no existe.")
+        _parcela_visible(s, usuario_id, sector.parcel_id)
+        return list(
+            s.exec(
+                select(Action)
+                .where(
+                    Action.parcel_id == sector.parcel_id,
+                    or_(Action.sector_id == sector.id, col(Action.sector_id).is_(None)),
+                )
+                .order_by(col(Action.created_at).desc(), col(Action.id).desc())
+                .limit(limite)
+            ).all()
+        )

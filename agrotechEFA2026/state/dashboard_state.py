@@ -14,6 +14,8 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from ..components import colors
 from ..db import consultas
+from ..db.acciones import ACTIVAS, DURACION_POR_DEFECTO_MIN, acciones_posibles
+from ..db.models import CORRECCIONES
 from ..services import municipios
 from ..services.meteorologia import ErrorMeteorologia, obtener_meteorologia_actual
 from .auth_state import AuthState
@@ -40,6 +42,8 @@ PUNTOS_CUADRICULA = (7, 14, 21, 29, 36, 43, 50, 57, 64, 72, 79, 86, 93)
 ZOOM_MINIMO = 100
 ZOOM_MAXIMO = 300
 ZOOM_PASO = 25
+SEGUNDOS_VIGILANCIA = 2
+SEGUNDOS_VIGILANCIA_AUTOMATIZACION = 5  # sin órdenes en marcha, por si llega un aviso
 FORMAS_POLIGONO = {
     "poligono": [(18, 0), (83, 8), (100, 42), (76, 100), (15, 92), (0, 35)],
     "cuadrado": [(16, 0), (84, 0), (84, 100), (16, 100)],
@@ -1294,6 +1298,7 @@ def _mapear_sector(
     )
     datos["alert_message"] = alerta[1] if alerta else ""
     datos["crop_id"] = "" if sector.crop_id is None else str(sector.crop_id)
+    datos["automation"] = "yes" if getattr(sector, "automation", False) else "no"
 
     if sector.outline:
         datos["outline"] = _contorno_css(sector.outline)
@@ -1318,6 +1323,90 @@ def _mapear_sector(
             texto_limites(lectura.optimal_min, lectura.optimal_max, lectura.unit) if lectura else ""
         )
     return datos
+
+
+# Orden -> (botón, mientras se hace, icono)
+ORDENES = {
+    "irrigation": ("Regar", "Regando", "droplets"),
+    "heating": ("Calentar", "Calentando", "flame"),
+    "ventilation": ("Ventilar", "Ventilando", "fan"),
+    "misting": ("Nebulizar", "Nebulizando", "cloud-drizzle"),
+    "lighting": ("Encender luces", "Iluminando", "lamp"),
+    "shading": ("Sombrear", "Sombreando", "umbrella"),
+}
+ESTADOS_ORDEN = {
+    "pending": "Esperando al aparato",
+    "running": "En marcha",
+    "done": "Hecha",
+    "failed": "Ha fallado",
+}
+# Escala de la barra de cada medida (no son óptimos: solo para dibujar dónde está el valor)
+ESCALA_BARRA = {
+    "temperature": (0.0, 45.0),
+    "soil_moisture": (0.0, 100.0),
+    "air_humidity": (0.0, 100.0),
+    "light": (0.0, 100000.0),
+    "ph": (0.0, 14.0),
+}
+NOMBRE_AVISO = {
+    ("soil_moisture", "LOW"): "Tierra seca",
+    ("temperature", "LOW"): "Hace frío",
+    ("temperature", "HIGH"): "Hace calor",
+    ("air_humidity", "LOW"): "Aire seco",
+    ("air_humidity", "HIGH"): "Aire muy húmedo",
+    ("light", "LOW"): "Poca luz",
+    ("light", "HIGH"): "Demasiada luz",
+}
+
+
+def porcentaje_barra(tipo: str, valor: str) -> str:
+    """Posición del valor en su barra (0-100), para dibujar cómo sube o baja."""
+    try:
+        numero = float(valor)
+    except (TypeError, ValueError):
+        return "0"
+    minimo, maximo = ESCALA_BARRA.get(tipo, (0.0, 100.0))
+    return f"{max(0.0, min(100.0, (numero - minimo) / (maximo - minimo) * 100)):.1f}"
+
+
+def tendencia(tipo: str, ordenes_activas: set[str]) -> str:
+    """«up» si una orden en marcha sube esta medida, «down» si la baja, «» si ninguna."""
+    for tipo_aviso, orden in CORRECCIONES.get(tipo, {}).items():
+        if orden in ordenes_activas:
+            return "up" if tipo_aviso == "LOW" else "down"
+    return ""
+
+
+def ordenes_activas(ordenes: list[dict[str, str]]) -> set[str]:
+    return {orden["type"] for orden in ordenes if orden["status"] in ACTIVAS}
+
+
+def _mapear_orden(accion) -> dict[str, str]:
+    boton, haciendo, icono = ORDENES.get(accion.type, (accion.type, accion.type, "zap"))
+    return {
+        "id": str(accion.id),
+        "type": accion.type,
+        "name": boton,
+        "doing": haciendo,
+        "icon": icono,
+        "status": accion.status,
+        "status_text": ESTADOS_ORDEN.get(accion.status, accion.status),
+        "origin": "Automática" if accion.origin == "auto" else "Manual",
+        "when": formatear_fecha_hora(accion.created_at),
+        "minutes": str(accion.duration_min or DURACION_POR_DEFECTO_MIN),
+    }
+
+
+def reglas_automatizacion(tipo_parcela: str, medidas: list[str]) -> list[dict[str, str]]:
+    """Qué hará la automatización en este sector: «Tierra seca -> Regar»."""
+    reglas = []
+    for medida in medidas:
+        for tipo_aviso, orden in CORRECCIONES.get(medida, {}).items():
+            if orden is None or orden not in acciones_posibles(tipo_parcela, medida):
+                continue
+            boton, _, icono = ORDENES[orden]
+            reglas.append({"when": NOMBRE_AVISO[(medida, tipo_aviso)], "do": boton, "icon": icono})
+    return reglas
 
 
 def _cargar_datos_usuario(
@@ -1659,12 +1748,22 @@ class DashboardState(rx.State):
         return contorno
 
     @rx.var
+    def paso_dibujo_sectores(self) -> int:
+        """1: marcar puntos · 2: añadir el sector · 3: añadir otro o terminar."""
+        if len(self.vertices_sector_en_edicion) >= 3:
+            return 2
+        if self.sectores_dibujados_temporales and not self.vertices_sector_en_edicion:
+            return 3
+        return 1
+
+    @rx.var
     def ancho_lienzo_zoom(self) -> str:
         return f"{self.zoom_porcentaje}%"
 
     @rx.var
     def lecturas_sector(self) -> list[dict[str, str]]:
         sector = self.sector_seleccionado
+        activas = ordenes_activas(self.ordenes_sector)
         return [
             {
                 "type": tipo,
@@ -1674,10 +1773,164 @@ class DashboardState(rx.State):
                 "icon": icono,
                 "color": color,
                 "limits": sector.get(f"limits_{tipo}", ""),
+                "status": sector.get(f"status_{tipo}", "no_data"),
+                "percent": porcentaje_barra(tipo, sector.get(tipo, "")),
+                "trend": tendencia(tipo, activas),
             }
             for tipo, nombre, unidad, icono, color in SENSORES
             if sector.get(f"has_{tipo}") == "yes"
         ]
+
+    # ---------- Control a distancia y automatización ----------
+
+    ordenes_sector: list[dict[str, str]] = []
+    error_orden: str = ""
+    _vigilando_sector: str = ""  # sector cuyas órdenes se están siguiendo en directo
+
+    @rx.var
+    def controles_sector(self) -> list[dict[str, str]]:
+        """Botones bajo cada medida según el tipo de parcela (el pH no tiene)."""
+        tipo_parcela = self.parcela_seleccionada.get("kind", "outdoor")
+        activas = ordenes_activas(self.ordenes_sector)
+        controles = []
+        for lectura in self.lecturas_sector:
+            for orden in acciones_posibles(tipo_parcela, lectura["type"]):
+                boton, haciendo, icono = ORDENES[orden]
+                controles.append({
+                    "measure": lectura["type"],
+                    "action": orden,
+                    "label": boton,
+                    "doing": haciendo,
+                    "icon": icono,
+                    "active": "yes" if orden in activas else "no",
+                })
+        return controles
+
+    @rx.var
+    def automatizacion_activa(self) -> bool:
+        return self.sector_seleccionado.get("automation") == "yes"
+
+    @rx.var
+    def reglas_automatizacion_sector(self) -> list[dict[str, str]]:
+        return reglas_automatizacion(
+            self.parcela_seleccionada.get("kind", "outdoor"),
+            [lectura["type"] for lectura in self.lecturas_sector],
+        )
+
+    @rx.var
+    def hay_ordenes_activas(self) -> bool:
+        return bool(ordenes_activas(self.ordenes_sector))
+
+    async def _leer_ordenes(self, usuario_id: int, sector_id: str) -> None:
+        try:
+            acciones = await asyncio.to_thread(consultas.acciones_sector, usuario_id, int(sector_id))
+        except (ValueError, PermissionError, SQLAlchemyError):
+            logger.exception("No se pudieron leer las órdenes del sector.")
+            return
+        self.ordenes_sector = [_mapear_orden(accion) for accion in acciones]
+
+    @rx.event
+    async def cargar_ordenes_sector(self):
+        auth = await self.get_state(AuthState)
+        if auth._usuario_id is None or not self.sector_id_seleccionado:
+            return
+        self.error_orden = ""
+        await self._leer_ordenes(auth._usuario_id, self.sector_id_seleccionado)
+        if ordenes_activas(self.ordenes_sector) or self.automatizacion_activa:
+            return DashboardState.vigilar_ordenes
+
+    @rx.event
+    async def enviar_orden(self, tipo: str):
+        auth = await self.get_state(AuthState)
+        if auth._usuario_id is None:
+            return rx.redirect("/login")
+        try:
+            await asyncio.to_thread(
+                consultas.crear_accion,
+                auth._usuario_id,
+                int(self.parcela_id_seleccionada),
+                tipo,
+                DURACION_POR_DEFECTO_MIN,
+                int(self.sector_id_seleccionado),
+            )
+        except (ValueError, PermissionError) as error:
+            self.error_orden = str(error)
+            return
+        except SQLAlchemyError:
+            logger.exception("No se pudo guardar la orden.")
+            self.error_orden = "No se pudo enviar la orden. Comprueba la conexión e inténtalo de nuevo."
+            return
+        self.error_orden = ""
+        await self._leer_ordenes(auth._usuario_id, self.sector_id_seleccionado)
+        return DashboardState.vigilar_ordenes
+
+    @rx.event
+    async def cambiar_automatizacion(self, activa: bool):
+        auth = await self.get_state(AuthState)
+        if auth._usuario_id is None:
+            return rx.redirect("/login")
+        try:
+            await asyncio.to_thread(
+                consultas.cambiar_automatizacion, auth._usuario_id, int(self.sector_id_seleccionado), activa
+            )
+        except (ValueError, PermissionError) as error:
+            self.error_orden = str(error)
+            return
+        except SQLAlchemyError:
+            logger.exception("No se pudo cambiar la automatización.")
+            self.error_orden = "No se pudo guardar el cambio. Comprueba la conexión e inténtalo de nuevo."
+            return
+        self.error_orden = ""
+        self.sectores = [
+            {**sector, "automation": "yes" if activa else "no"}
+            if sector["id"] == self.sector_id_seleccionado
+            else sector
+            for sector in self.sectores
+        ]
+        if activa:
+            return DashboardState.vigilar_ordenes
+
+    @rx.event(background=True)
+    async def vigilar_ordenes(self):
+        """Mientras haya órdenes en marcha, relee medidas y órdenes cada 2 s: así se ve subir el valor.
+
+        Con la automatización activa sigue mirando (cada 5 s) mientras el sector esté abierto,
+        porque un aviso puede crear una orden automática en cualquier momento.
+        """
+        async with self:
+            sector_id = self.sector_id_seleccionado
+            if not sector_id or self._vigilando_sector == sector_id:
+                return  # ya hay una vigilancia en marcha para este sector
+            self._vigilando_sector = sector_id
+            auth = await self.get_state(AuthState)
+            usuario_id = auth._usuario_id
+        vueltas_tranquilas = 0
+        espera = SEGUNDOS_VIGILANCIA
+        try:
+            while usuario_id is not None:
+                await asyncio.sleep(espera)
+                try:
+                    datos = await asyncio.to_thread(_cargar_datos_usuario, usuario_id)
+                    acciones = await asyncio.to_thread(consultas.acciones_sector, usuario_id, int(sector_id))
+                except (ValueError, PermissionError, SQLAlchemyError):
+                    logger.exception("No se pudo actualizar el sector en directo.")
+                    break
+                async with self:
+                    if self.sector_id_seleccionado != sector_id or not self.sector_abierto:
+                        break
+                    self.parcelas, self.sectores, self.cultivos_disponibles, self.notificaciones = datos
+                    self.ordenes_sector = [_mapear_orden(accion) for accion in acciones]
+                    hay_activas = bool(ordenes_activas(self.ordenes_sector))
+                    automatizacion = self.automatizacion_activa
+                vueltas_tranquilas = 0 if hay_activas else vueltas_tranquilas + 1
+                # Tras acabar las órdenes se sigue un poco más para recoger las últimas medidas
+                if vueltas_tranquilas >= 3 and not automatizacion:
+                    break
+                espera = SEGUNDOS_VIGILANCIA if vueltas_tranquilas < 3 else SEGUNDOS_VIGILANCIA_AUTOMATIZACION
+        finally:
+            async with self:
+                if self._vigilando_sector == sector_id:
+                    self._vigilando_sector = ""
 
     @rx.var
     def opciones_limite(self) -> list[str]:
@@ -1797,7 +2050,8 @@ class DashboardState(rx.State):
             self.sector_abierto = True
             self.modo_dibujo_sectores = False
             self.sector_id_redimensionar = ""
-            return
+            self.ordenes_sector = []
+            return DashboardState.cargar_ordenes_sector
 
         self.sector_abierto = False
         self.modo_dibujo_sectores = True
