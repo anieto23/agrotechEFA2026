@@ -6,10 +6,12 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from .acciones import router as router_acciones
 from .lecturas import router as router_lecturas
 
 api = FastAPI(title="Agrotech API", description="Sensores de parcelas agrícolas (II Reto Agrotech 2026)")
 api.include_router(router_lecturas, prefix="/api")
+api.include_router(router_acciones, prefix="/api")
 
 
 @api.exception_handler(RequestValidationError)

@@ -27,11 +27,23 @@ TIPOS_PARCELA = ("indoor", "outdoor")
 # «drawn»: contorno dibujado por el usuario, guardado en Parcel.outline
 FORMAS_PARCELA = ("rectangle", "square", "circle", "polygon", "drawn")
 
-# En exterior no se puede ventilar, calentar ni nebulizar: solo regar y sombrear.
+# En exterior no se puede ventilar, calentar, nebulizar ni encender luces: solo regar y sombrear.
 ACCIONES_POR_TIPO = {
-    "indoor": ("irrigation", "shading", "ventilation", "heating", "misting"),
+    "indoor": ("irrigation", "shading", "ventilation", "heating", "misting", "lighting"),
     "outdoor": ("irrigation", "shading"),
 }
+# Qué orden corrige cada medida cuando baja (LOW) o sube (HIGH) de su umbral. None: no hay
+# forma de corregirla (la tierra mojada no se seca a voluntad: solo se deja de regar y se espera).
+# El pH no está: no se corrige a distancia.
+CORRECCIONES = {
+    "soil_moisture": {"LOW": "irrigation", "HIGH": None},
+    "temperature": {"LOW": "heating", "HIGH": "ventilation"},
+    "air_humidity": {"LOW": "misting", "HIGH": "ventilation"},
+    "light": {"LOW": "lighting", "HIGH": "shading"},
+}
+# pending: esperando al aparato · running: el aparato la está haciendo · done / failed: terminada
+ESTADOS_ACCION = ("pending", "running", "done", "failed")
+ORIGENES_ACCION = ("manual", "auto")
 
 
 def ahora_utc() -> datetime:
@@ -132,6 +144,8 @@ class Sector(SQLModel, table=True):
     outline: Optional[list[list[float]]] = Field(default=None, sa_type=JSON)
     api_key_hash: str
     active: bool = True
+    # Si está activa, cada aviso nuevo manda sola la orden que lo corrige (ver CORRECCIONES)
+    automation: bool = Field(default=False, sa_column_kwargs={"server_default": sa_false()})
 
     parcel: Optional[Parcel] = Relationship(back_populates="sectors")
     sensors: list["Sensor"] = Relationship(back_populates="sector")
@@ -187,9 +201,13 @@ class Action(SQLModel, table=True):
 
     id: Optional[int] = Field(default=None, primary_key=True)
     parcel_id: int = Field(foreign_key="parcels.id", index=True)
+    # Sector donde se hace (lo recoge el aparato de ese sector); vacío = toda la parcela
+    sector_id: Optional[int] = Field(default=None, foreign_key="sectors.id", index=True)
     user_id: int = Field(foreign_key="users.id")
     type: str
     duration_min: Optional[int] = None
-    status: str = "pending"  # pending, done o failed
+    status: str = "pending"  # ver ESTADOS_ACCION
+    origin: str = Field(default="manual", sa_column_kwargs={"server_default": "manual"})  # manual o auto
     created_at: datetime = Field(default_factory=ahora_utc)
+    started_at: Optional[datetime] = None
     done_at: Optional[datetime] = None

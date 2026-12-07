@@ -41,6 +41,7 @@ class SensorSalida(BaseModel):
     sensor_id: int
     type: str
     unit: str
+    value: Optional[float] = None  # última lectura guardada (null si aún no hay)
 
 
 class AparatoSalida(BaseModel):
@@ -61,7 +62,9 @@ def datos_del_aparato(
     return AparatoSalida(
         parcel_name=aparato.parcel_name,
         sector_name=aparato.sector_name,
-        sensors=[SensorSalida(sensor_id=x.sensor_id, type=x.type, unit=x.unit) for x in aparato.sensors],
+        sensors=[
+            SensorSalida(sensor_id=x.sensor_id, type=x.type, unit=x.unit, value=x.value) for x in aparato.sensors
+        ],
     )
 
 
