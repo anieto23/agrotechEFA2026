@@ -187,8 +187,9 @@ def selector_modo(modo: str, texto: str) -> rx.Component:
         texto,
         type="button",
         on_click=AuthState.cambiar_modo(modo),
-        variant=rx.cond(AuthState.modo == modo, "solid", "ghost"),
-        color_scheme="green",
+        # "soft" y no "ghost": ghost tiene márgenes negativos y se monta sobre el otro botón
+        variant=rx.cond(AuthState.modo == modo, "solid", "soft"),
+        color_scheme=rx.cond(AuthState.modo == modo, "green", "gray"),
         size="2",
         radius="full",
         style={"flex": "1"},

@@ -4,7 +4,7 @@ Registro de cómo ha ido creciendo el proyecto, como piden las bases del reto. L
 **Cada PR añade aquí una línea** (fecha, quién, qué y número de PR). El detalle está en el historial de GitHub.
 
 ## 7-dic-2026
-- **efapro (A, datos):** diseño más profesional sin cambiar ninguna función: tema oscuro verde común, tarjetas de cristal, animaciones suaves al aparecer y al pasar el ratón, portada nueva en el inicio de sesión, cabecera fija, carga con tarjetas que brillan y pie de página. Respeta «reducir movimiento» del sistema.
+- **efapro (A, datos):** diseño más profesional sin cambiar ninguna función: tema oscuro verde común, tarjetas de cristal, animaciones suaves al aparecer y al pasar el ratón, portada nueva en el inicio de sesión, cabecera fija, carga con tarjetas que brillan y pie de página. Respeta «reducir movimiento» del sistema. Corregido después: el botón de «Iniciar sesión / Registrarse» se descolocaba y los puntos de la cuadrícula de dibujo se movían al pulsarlos.
 
 ## 6-dic-2026
 - **efapro (A, datos):** los 100 cultivos llevan el pH y la temperatura óptimos de FAO ECOCROP con su ficha como fuente (97 con ficha); se quitan las humedades sin fuente y el agricultor pone sus propios «Límites de aviso» en cada sensor desde el sector.
