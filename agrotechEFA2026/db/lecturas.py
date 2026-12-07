@@ -101,6 +101,7 @@ def _alerta_si_hace_falta(s: Session, sensor: Sensor, sector: Sector, lectura: S
     if estado in ("ok", "low", "high"):  # sin rango no se puede saber si se ha arreglado
         for resuelta in (alerta for alerta in abiertas if alerta.type != tipo):
             resuelta.resolved = True
+            resuelta.resolved_at = lectura.timestamp
             resuelta.acknowledged = True
             s.add(resuelta)
     if tipo is None:

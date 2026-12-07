@@ -122,6 +122,9 @@ class Sector(SQLModel, table=True):
     parcel_id: int = Field(foreign_key="parcels.id", index=True)
     name: str
     crop_id: Optional[int] = Field(default=None, foreign_key="crops.id")
+    # Cultivo que el agricultor escribe a mano porque no está en la lista (sin datos de la FAO:
+    # los avisos usan solo sus límites). Solo se usa si crop_id está vacío.
+    custom_crop: Optional[str] = None
     left_pct: float = 0.0
     top_pct: float = 0.0
     width_pct: float = 100.0
@@ -174,6 +177,7 @@ class Alert(SQLModel, table=True):
     acknowledged: bool = False
     # Resuelto: la medida ha vuelto a lo normal. Mientras no lo esté, no se crea otro igual
     resolved: bool = Field(default=False, sa_column_kwargs={"server_default": sa_false()})
+    resolved_at: Optional[datetime] = None  # cuándo volvió la medida a lo normal
 
 
 class Action(SQLModel, table=True):
