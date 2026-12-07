@@ -47,13 +47,13 @@ retiene): el sensor se calibra así (`docs/hardware.md`).
 
 **crop_ranges** (óptimos por cultivo y magnitud): `crop_id` (FK crops) · `type` (tipo de medida) · `optimal_min`, `optimal_max` (float) · `source` (str, **obligatorio**: de dónde sale el dato). Único por (`crop_id`, `type`). Se usa una tabla aparte para poder añadir magnitudes nuevas sin cambiar el esquema.
 
-**sectors** (zonas de la parcela): `parcel_id` (FK parcels) · `name` (str: «Sector 1», «Sector 2»…) · `crop_id` (FK crops, opcional: vacío = sin cultivo) · `left_pct`, `top_pct`, `width_pct`, `height_pct` (float, % del plano desde la esquina superior izquierda) · `outline` (JSON opcional: vértices `[[x, y], ...]` en % para sectores dibujados; si está vacío se usan los límites rectangulares) · `api_key_hash` (str: la clave del aparato se guarda con hash) · `active` (bool).
+**sectors** (zonas de la parcela): `parcel_id` (FK parcels) · `name` (str: «Sector 1», «Sector 2»…) · `crop_id` (FK crops, opcional: vacío = sin cultivo) · `custom_crop` (str, opcional: cultivo escrito por el agricultor que no está en la lista; sin datos de la FAO, solo se usa si `crop_id` está vacío) · `left_pct`, `top_pct`, `width_pct`, `height_pct` (float, % del plano desde la esquina superior izquierda) · `outline` (JSON opcional: vértices `[[x, y], ...]` en % para sectores dibujados; si está vacío se usan los límites rectangulares) · `api_key_hash` (str: la clave del aparato se guarda con hash) · `active` (bool).
 
 **sensors**: `sector_id` (FK sectors) · `type` · `unit` · `description` (str) · `threshold_low`, `threshold_high` (float, opcionales: si están vacíos se usan los óptimos del cultivo del sector) · `active` (bool). Único por (`sector_id`, `type`).
 
 **sensor_data**: `sensor_id` (FK sensors) · `timestamp` (datetime UTC) · `value` (float) · `raw` (str JSON, opcional). Índice por (`sensor_id`, `timestamp`).
 
-**alerts**: `sensor_id` (FK sensors) · `timestamp` · `type` (`LOW` | `HIGH`) · `message` (str) · `acknowledged` (bool: visto, sale de la lista de avisos) · `resolved` (bool: la medida volvió a lo normal; mientras sea `false` no se crea otra alerta igual de ese sensor).
+**alerts**: `sensor_id` (FK sensors) · `timestamp` · `type` (`LOW` | `HIGH`) · `message` (str) · `acknowledged` (bool: visto, sale de la lista de avisos) · `resolved` (bool: la medida volvió a lo normal; mientras sea `false` no se crea otra alerta igual de ese sensor) · `resolved_at` (datetime, opcional: cuándo se resolvió).
 
 **actions** (órdenes desde la app): `parcel_id` (FK parcels) · `user_id` (FK users) · `type` (ver abajo) · `duration_min` (int, opcional) · `status` (`pending` | `done` | `failed`) · `created_at` · `done_at` (opcional).
 

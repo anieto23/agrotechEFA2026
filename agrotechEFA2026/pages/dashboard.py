@@ -140,6 +140,15 @@ def campana_notificaciones() -> rx.Component:
                     ),
                     rx.heading("Alertas y avisos", size="4", color=colors.TEXT),
                     rx.spacer(),
+                    rx.popover.close(
+                        rx.button(
+                            rx.icon(tag="history", size=15),
+                            "Historial",
+                            on_click=DashboardState.abrir_historial(True),
+                            variant="soft",
+                            size="1",
+                        ),
+                    ),
                     align="center",
                     width="100%",
                 ),
@@ -179,6 +188,123 @@ def campana_notificaciones() -> rx.Component:
                 "overflowY": "auto",
             },
         ),
+    )
+
+
+def estado_aviso_historial(aviso: dict[str, rx.Var]) -> rx.Component:
+    """Etiqueta del estado con icono y texto (no solo color)."""
+    return rx.match(
+        aviso["state"],
+        (
+            "resuelto",
+            rx.badge(rx.icon(tag="circle-check", size=12),
+                     rx.cond(aviso["resolved_when"] != "", "Resuelto el " + aviso["resolved_when"], "Resuelto"),
+                     color_scheme="green", variant="soft"),
+        ),
+        (
+            "visto",
+            rx.badge(rx.icon(tag="eye", size=12), aviso["state_text"], color_scheme="gray", variant="soft"),
+        ),
+        rx.badge(rx.icon(tag="bell-ring", size=12), aviso["state_text"],
+                 color_scheme=rx.cond(aviso["severity"] == "danger", "red", "orange"), variant="soft"),
+    )
+
+
+def fila_historial(aviso: dict[str, rx.Var]) -> rx.Component:
+    return rx.el.button(
+        rx.hstack(
+            rx.cond(
+                aviso["severity"] == "danger",
+                rx.icon(tag="octagon-alert", size=18, color="#FF8A78", flex_shrink="0"),
+                rx.icon(tag="triangle-alert", size=18, color=colors.ACCENT_GOLD, flex_shrink="0"),
+            ),
+            rx.vstack(
+                rx.text(aviso["message"], size="2", weight="medium", color=colors.TEXT),
+                rx.text(
+                    aviso["parcel_name"], " · ", aviso["sector_name"],
+                    size="1", color=colors.MUTED_TEXT,
+                ),
+                rx.hstack(
+                    rx.hstack(
+                        rx.icon(tag="clock", size=12, color=colors.MUTED_TEXT),
+                        rx.text(aviso["when"], size="1", color=colors.MUTED_TEXT),
+                        spacing="1",
+                        align="center",
+                    ),
+                    estado_aviso_historial(aviso),
+                    spacing="2",
+                    align="center",
+                    wrap="wrap",
+                ),
+                spacing="1",
+                align="start",
+                width="100%",
+            ),
+            spacing="3",
+            align="start",
+            width="100%",
+        ),
+        on_click=DashboardState.ir_a_aviso_del_historial(aviso["url"]),
+        type="button",
+        aria_label="Ir al sector del aviso: " + aviso["message"],
+        width="100%",
+        padding="10px",
+        border_radius="14px",
+        border=f"1px solid {colors.BORDER}",
+        background="transparent",
+        color=colors.TEXT,
+        text_align="left",
+        cursor="pointer",
+        _hover={"background": colors.SURFACE_HOVER},
+    )
+
+
+def dialogo_historial() -> rx.Component:
+    return rx.dialog.root(
+        rx.dialog.content(
+            rx.vstack(
+                rx.hstack(
+                    rx.icon(tag="history", size=20, color=colors.ACCENT_GOLD),
+                    rx.dialog.title("Historial de avisos", margin="0"),
+                    rx.spacer(),
+                    rx.dialog.close(
+                        rx.button(rx.icon(tag="x", size=18), variant="ghost", color_scheme="gray", aria_label="Cerrar"),
+                    ),
+                    width="100%",
+                    align="center",
+                ),
+                rx.dialog.description(
+                    "Todos los avisos de tus parcelas, también los ya arreglados. Pulsa uno para ir a su sector.",
+                    size="2",
+                    color=colors.MUTED_TEXT,
+                ),
+                rx.cond(
+                    DashboardState.historial_cargando,
+                    rx.hstack(rx.spinner(), rx.text("Cargando historial…", size="2"), align="center"),
+                    rx.cond(
+                        DashboardState.error_historial != "",
+                        rx.callout(DashboardState.error_historial, icon="triangle_alert", color_scheme="red", width="100%"),
+                        rx.cond(
+                            DashboardState.historial_avisos.length() > 0,
+                            rx.vstack(
+                                rx.foreach(DashboardState.historial_avisos, fila_historial),
+                                spacing="2",
+                                width="100%",
+                            ),
+                            rx.callout("Todavía no ha habido ningún aviso.", icon="circle_check",
+                                       color_scheme="green", width="100%"),
+                        ),
+                    ),
+                ),
+                spacing="3",
+                width="100%",
+            ),
+            max_width="560px",
+            max_height="85vh",
+            overflow_y="auto",
+        ),
+        open=DashboardState.historial_abierto,
+        on_open_change=DashboardState.abrir_historial,
     )
 
 
@@ -224,6 +350,7 @@ def cabecera() -> rx.Component:
                 campana_notificaciones(),
                 boton_cuenta(),
                 dialogo_cuenta(),
+                dialogo_historial(),
                 align="center",
                 spacing="2",
             ),
@@ -1600,6 +1727,46 @@ def tarjeta_lectura(lectura: dict[str, rx.Var]) -> rx.Component:
     )
 
 
+def formulario_cultivo_propio() -> rx.Component:
+    """Para un cultivo que no está en la lista: el agricultor escribe su nombre."""
+    return rx.form(
+        rx.vstack(
+            rx.text(
+                "Escribe el cultivo. Como no tenemos sus datos, pon tú sus límites de aviso.",
+                color=colors.MUTED_TEXT,
+                size="1",
+            ),
+            rx.hstack(
+                rx.input(
+                    name="cultivo",
+                    placeholder="Ej.: Pitaya",
+                    max_length=40,
+                    required=True,
+                    auto_focus=True,
+                    aria_label="Nombre del cultivo",
+                    flex="1",
+                ),
+                rx.button("Guardar", type="submit"),
+                rx.button(
+                    "Cancelar",
+                    type="button",
+                    variant="soft",
+                    color_scheme="gray",
+                    on_click=DashboardState.cancelar_cultivo_propio,
+                ),
+                spacing="2",
+                width="100%",
+                wrap="wrap",
+            ),
+            spacing="2",
+            width="100%",
+        ),
+        on_submit=DashboardState.guardar_cultivo_propio,
+        reset_on_submit=True,
+        width="100%",
+    )
+
+
 def tarjeta_limites_aviso() -> rx.Component:
     """El agricultor elige cuándo avisar de cada medida (sobre todo la humedad, que depende de su tierra)."""
     return tarjeta(
@@ -1777,6 +1944,22 @@ def detalle_sector() -> rx.Component:
                         color=colors.TEXT,
                         size="2",
                     ),
+                ),
+                rx.cond(
+                    AuthState.puede_editar & DashboardState.escribiendo_cultivo_propio,
+                    formulario_cultivo_propio(),
+                    rx.fragment(),
+                ),
+                rx.cond(
+                    (DashboardState.sector_seleccionado["crop_id"] == "")
+                    & (DashboardState.sector_seleccionado["crop"] != "Sin cultivo"),
+                    rx.text(
+                        "Cultivo propio, sin datos de la FAO: los avisos usan los límites que "
+                        "pongas en «Límites de aviso».",
+                        color=colors.MUTED_TEXT,
+                        size="1",
+                    ),
+                    rx.fragment(),
                 ),
                 rx.cond(
                     AuthState.puede_editar,

@@ -6,8 +6,11 @@ from pathlib import Path
 import pytest
 from sqlmodel import Session
 
+from agrotechEFA2026.db import consultas
 from agrotechEFA2026.db.models import Alert, Sensor, SensorData, Sector
 from agrotechEFA2026.state.dashboard_state import (
+    _mapear_aviso_historial,
+    formatear_fecha_hora,
     CULTIVOS,
     leer_limite,
     texto_limites,
@@ -951,3 +954,32 @@ def test_leer_limite(texto, valor):
 def test_leer_limite_rechaza_lo_que_no_es_numero(texto):
     with pytest.raises(ValueError):
         leer_limite(texto)
+
+
+# ---------- Historial de avisos y cultivo propio en el panel ----------
+
+def test_fecha_del_historial_en_hora_de_espana():
+    # 19:51 UTC en diciembre son las 20:51 en España (invierno, UTC+1)
+    assert formatear_fecha_hora(datetime(2026, 12, 7, 19, 51, tzinfo=timezone.utc)) == "7 dic 2026, 20:51"
+    # SQLite devuelve las fechas sin zona: se entienden en UTC
+    assert formatear_fecha_hora(datetime(2026, 7, 1, 10, 5)) == "1 jul 2026, 12:05"
+    assert formatear_fecha_hora(None) == ""
+
+
+@pytest.mark.parametrize(
+    ("visto", "resuelto", "estado"),
+    [(False, False, "activo"), (True, False, "visto"), (True, True, "resuelto")],
+)
+def test_estado_de_cada_aviso_del_historial(visto, resuelto, estado):
+    aviso = consultas.AvisoHistorial(
+        id=7, type="HIGH", message="Temperatura alta", timestamp=datetime(2026, 12, 7, 19, 0, tzinfo=timezone.utc),
+        resolved_at=datetime(2026, 12, 7, 20, 0, tzinfo=timezone.utc) if resuelto else None,
+        seen=visto, resolved=resuelto, parcel_id=1, parcel_name="Invernadero", sector_id=2, sector_name="Sector 2",
+    )
+
+    fila = _mapear_aviso_historial(aviso)
+
+    assert fila["state"] == estado
+    assert fila["severity"] == "danger"
+    assert fila["url"] == "/parcelas/1/sectores/2"
+    assert fila["resolved_when"] == ("7 dic 2026, 21:00" if resuelto else "")

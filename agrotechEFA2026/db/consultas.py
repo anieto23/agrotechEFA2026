@@ -357,6 +357,7 @@ def dividir_sector(usuario_id: int, sector_id: int, orientacion: str) -> tuple[S
             parcel_id=parcela.id,
             name=f"Sector {cuantos + 1}",
             crop_id=sector.crop_id,
+            custom_crop=sector.custom_crop,
             left_pct=sector.left_pct + (mitad if orientacion == "vertical" else 0),
             top_pct=sector.top_pct + (mitad if orientacion == "horizontal" else 0),
             width_pct=mitad if orientacion == "vertical" else sector.width_pct,
@@ -376,6 +377,35 @@ def cambiar_cultivo(usuario_id: int, sector_id: int, cultivo_id: Optional[int]) 
         if cultivo_id is not None and s.get(Crop, cultivo_id) is None:
             raise ValueError("El cultivo elegido no existe.")
         sector.crop_id = cultivo_id
+        sector.custom_crop = None
+        s.add(sector)
+        s.commit()
+        return sector
+
+
+LONGITUD_MAXIMA_CULTIVO_PROPIO = 40
+
+
+def cambiar_cultivo_propio(usuario_id: int, sector_id: int, nombre: str) -> Sector:
+    """Cultivo escrito a mano, para uno que no está en la lista (no tiene datos de la FAO).
+
+    Si el nombre coincide con uno de la lista, se usa ese, que sí trae sus rangos óptimos.
+    """
+    nombre = " ".join(nombre.split())
+    if len(nombre) < 2:
+        raise ValueError("Escribe el nombre del cultivo.")
+    if len(nombre) > LONGITUD_MAXIMA_CULTIVO_PROPIO:
+        raise ValueError(f"El nombre del cultivo puede tener como mucho {LONGITUD_MAXIMA_CULTIVO_PROPIO} caracteres.")
+    if any(not caracter.isprintable() for caracter in nombre):
+        raise ValueError("El nombre del cultivo tiene caracteres no válidos.")
+    with sesion() as s:
+        sector, _ = _sector_editable(s, usuario_id, sector_id)
+        def comparable(texto: str) -> str:  # «Tomate», «tomate» y «tomate_cherry» con espacios
+            return " ".join(texto.replace("_", " ").casefold().split())
+
+        de_la_lista = next((c for c in s.exec(select(Crop)) if comparable(c.name) == comparable(nombre)), None)
+        sector.crop_id = de_la_lista.id if de_la_lista else None
+        sector.custom_crop = None if de_la_lista else nombre[0].upper() + nombre[1:]
         s.add(sector)
         s.commit()
         return sector
@@ -691,6 +721,56 @@ def alertas_pendientes_con_origen(usuario_id: int) -> list[AlertaConOrigen]:
     with sesion() as s:
         _usuario(s, usuario_id)
         return [a for a in _alertas_con_origen(s, _ids_parcelas_visibles(s, usuario_id)) if not a.seen]
+
+
+LIMITE_HISTORIAL = 200  # los avisos más recientes; suficiente para la pantalla
+
+
+@dataclass
+class AvisoHistorial:
+    id: int
+    type: str
+    message: str
+    timestamp: datetime
+    resolved_at: Optional[datetime]
+    seen: bool
+    resolved: bool
+    parcel_id: int
+    parcel_name: str
+    sector_id: int
+    sector_name: str
+
+
+def historial_alertas(usuario_id: int, limite: int = LIMITE_HISTORIAL) -> list[AvisoHistorial]:
+    """Todos los avisos de las parcelas que ve el usuario (también los resueltos), del más nuevo al más viejo."""
+    with sesion() as s:
+        _usuario(s, usuario_id)
+        ids = _ids_parcelas_visibles(s, usuario_id)
+        filas = s.exec(
+            select(Alert, Sector, Parcel)
+            .join(Sensor, Alert.sensor_id == Sensor.id)
+            .join(Sector, Sensor.sector_id == Sector.id)
+            .join(Parcel, Sector.parcel_id == Parcel.id)
+            .where(col(Sector.parcel_id).in_(ids))
+            .order_by(col(Alert.timestamp).desc(), col(Alert.id).desc())
+            .limit(limite)
+        ).all()
+        return [
+            AvisoHistorial(
+                id=alerta.id,
+                type=alerta.type,
+                message=alerta.message,
+                timestamp=alerta.timestamp,
+                resolved_at=alerta.resolved_at,
+                seen=alerta.acknowledged,
+                resolved=alerta.resolved,
+                parcel_id=parcela.id,
+                parcel_name=parcela.name,
+                sector_id=sector.id,
+                sector_name=sector.name,
+            )
+            for alerta, sector, parcela in filas
+        ]
 
 
 def datos_panel(usuario_id: int) -> DatosPanel:

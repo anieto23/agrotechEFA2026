@@ -2,6 +2,8 @@ import asyncio
 import logging
 import math
 import re
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import reflex as rx
 from sqlalchemy.exc import SQLAlchemyError
@@ -1169,6 +1171,45 @@ def _meteorologia_vacia() -> dict[str, str]:
     }
 
 
+try:
+    ZONA_HORARIA = ZoneInfo("Europe/Madrid")  # la hora que ve el agricultor de Motril
+except ZoneInfoNotFoundError:  # sin datos de zonas horarias se muestra en UTC
+    ZONA_HORARIA = timezone.utc
+MESES = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
+OTRO_CULTIVO = "Otro cultivo…"
+
+
+def formatear_fecha_hora(momento: datetime | None) -> str:
+    """«7 dic 2026, 20:51» en hora de España. Las fechas sin zona vienen de la base en UTC."""
+    if momento is None:
+        return ""
+    if momento.tzinfo is None:
+        momento = momento.replace(tzinfo=timezone.utc)
+    local = momento.astimezone(ZONA_HORARIA)
+    return f"{local.day} {MESES[local.month - 1]} {local.year}, {local:%H:%M}"
+
+
+def _mapear_aviso_historial(aviso: consultas.AvisoHistorial) -> dict[str, str]:
+    if aviso.resolved:
+        estado, texto_estado = "resuelto", "Resuelto"
+    elif aviso.seen:
+        estado, texto_estado = "visto", "Visto, sin arreglar"
+    else:
+        estado, texto_estado = "activo", "Activo"
+    return {
+        "id": str(aviso.id),
+        "severity": "danger" if aviso.type == "HIGH" else "warning",
+        "message": aviso.message,
+        "parcel_name": aviso.parcel_name,
+        "sector_name": aviso.sector_name,
+        "when": formatear_fecha_hora(aviso.timestamp),
+        "resolved_when": formatear_fecha_hora(aviso.resolved_at),
+        "state": estado,
+        "state_text": texto_estado,
+        "url": f"/parcelas/{aviso.parcel_id}/sectores/{aviso.sector_id}",
+    }
+
+
 def _formatear_numero(valor: float | None) -> str:
     return "" if valor is None else f"{valor:g}"
 
@@ -1254,11 +1295,11 @@ def _mapear_sector(
 ) -> dict[str, str]:
     if sector.id is None:
         raise ValueError("La base de datos devolvió un sector sin id.")
-    cultivo = (
-        _nombre_cultivo(cultivo_por_id[sector.crop_id])
-        if sector.crop_id in cultivo_por_id
-        else "Sin cultivo"
-    )
+    if sector.crop_id in cultivo_por_id:
+        cultivo = _nombre_cultivo(cultivo_por_id[sector.crop_id])
+    else:
+        # Cultivo escrito por el agricultor (no está en la lista y no tiene datos de la FAO)
+        cultivo = getattr(sector, "custom_crop", None) or "Sin cultivo"
     datos = _crear_sector(
         str(sector.id),
         str(sector.parcel_id),
@@ -1380,6 +1421,11 @@ class DashboardState(rx.State):
     parcelas: list[dict[str, str]] = []
     sectores: list[dict[str, str]] = []
     cultivos_disponibles: list[dict[str, str]] = []
+    escribiendo_cultivo_propio: bool = False
+    historial_abierto: bool = False
+    historial_cargando: bool = False
+    historial_avisos: list[dict[str, str]] = []
+    error_historial: str = ""
     notificaciones: list[dict[str, str]] = []
     parcela_id_seleccionada: str = ""
     sector_id_seleccionado: str = ""
@@ -1457,6 +1503,8 @@ class DashboardState(rx.State):
         self.sectores = []
         self.cultivos_disponibles = []
         self.notificaciones = []
+        self.historial_avisos = []
+        self.historial_abierto = False
         self.clima_por_parcela = {}
         self.error_datos = ""
         self.datos_cargando = False
@@ -1507,8 +1555,23 @@ class DashboardState(rx.State):
         ]
 
     @rx.var
+    def cultivos_propios(self) -> list[str]:
+        """Cultivos escritos a mano en los sectores del usuario, para poder reutilizarlos."""
+        de_la_lista = {cultivo["name"] for cultivo in self.cultivos_disponibles}
+        return sorted(
+            {sector["crop"] for sector in self.sectores}
+            - de_la_lista
+            - {"Sin cultivo"}
+        )
+
+    @rx.var
     def opciones_cultivo(self) -> list[str]:
-        return ["Sin cultivo", *[cultivo["name"] for cultivo in self.cultivos_disponibles]]
+        return [
+            "Sin cultivo",
+            *[cultivo["name"] for cultivo in self.cultivos_disponibles],
+            *self.cultivos_propios,
+            OTRO_CULTIVO,
+        ]
 
     @rx.var
     def parcelas_con_iconos_cultivo(self) -> list[dict[str, str]]:
@@ -1623,6 +1686,8 @@ class DashboardState(rx.State):
 
     @rx.event
     async def sincronizar_ruta(self):
+        self.historial_abierto = False  # al cambiar de pantalla no se queda abierto con datos viejos
+        self.escribiendo_cultivo_propio = False
         auth = await self.get_state(AuthState)
         if auth._usuario_id is None:
             self._limpiar_datos_usuario()
@@ -2515,9 +2580,17 @@ class DashboardState(rx.State):
 
     @rx.event
     async def cambiar_cultivo(self, cultivo: str):
+        if cultivo == OTRO_CULTIVO:
+            # Se abre el campo para escribirlo; se guarda con guardar_cultivo_propio
+            self.escribiendo_cultivo_propio = True
+            self.mensaje_sensor = ""
+            return
+        self.escribiendo_cultivo_propio = False
         if cultivo not in self.opciones_cultivo:
             self.mensaje_sensor = "Selecciona un cultivo válido."
             return
+        if cultivo in self.cultivos_propios:
+            return await self._guardar_cultivo_propio(cultivo)
         cultivo_id = next(
             (
                 int(opcion["id"])
@@ -2547,6 +2620,66 @@ class DashboardState(rx.State):
             return
         await self._recargar_datos(auth._usuario_id)
         self.mensaje_sensor = "Cultivo guardado."
+
+    @rx.event
+    async def guardar_cultivo_propio(self, datos: dict):
+        return await self._guardar_cultivo_propio(str(datos.get("cultivo", "")))
+
+    @rx.event
+    def cancelar_cultivo_propio(self):
+        self.escribiendo_cultivo_propio = False
+
+    async def _guardar_cultivo_propio(self, nombre: str):
+        auth = await self.get_state(AuthState)
+        if auth._usuario_id is None:
+            return rx.redirect("/login")
+        try:
+            await asyncio.to_thread(
+                consultas.cambiar_cultivo_propio,
+                auth._usuario_id,
+                int(self.sector_id_seleccionado),
+                nombre,
+            )
+        except (ValueError, PermissionError) as error:
+            self.mensaje_sensor = str(error)
+            return
+        except SQLAlchemyError:
+            logger.exception("No se pudo guardar el cultivo propio del sector.")
+            self.mensaje_sensor = (
+                "No se pudo guardar el cultivo. Comprueba la conexión e inténtalo de nuevo."
+            )
+            return
+        self.escribiendo_cultivo_propio = False
+        await self._recargar_datos(auth._usuario_id)
+        self.mensaje_sensor = "Cultivo guardado."
+
+    # ---------- Historial de avisos ----------
+
+    @rx.event
+    async def abrir_historial(self, abierto: bool):
+        self.historial_abierto = abierto
+        if not abierto:
+            return
+        auth = await self.get_state(AuthState)
+        if auth._usuario_id is None:
+            yield rx.redirect("/login")
+            return
+        self.historial_cargando = True
+        self.error_historial = ""
+        yield
+        try:
+            avisos = await asyncio.to_thread(consultas.historial_alertas, auth._usuario_id)
+        except (ValueError, SQLAlchemyError):
+            logger.exception("No se pudo leer el historial de avisos.")
+            self.error_historial = "No se pudo cargar el historial. Inténtalo de nuevo."
+            avisos = []
+        self.historial_avisos = [_mapear_aviso_historial(aviso) for aviso in avisos]
+        self.historial_cargando = False
+
+    @rx.event
+    def ir_a_aviso_del_historial(self, url: str):
+        self.historial_abierto = False
+        return rx.redirect(url)
 
     @rx.event
     def elegir_medida_limite(self, nombre: str):

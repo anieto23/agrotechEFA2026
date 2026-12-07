@@ -526,3 +526,85 @@ def test_limites_solo_los_cambia_el_dueno(motor):
         c.cambiar_umbrales(TECNICO, SUELO_INVERNADERO, 30, None)
     with pytest.raises(ValueError):
         c.cambiar_umbrales(AGRICULTOR, 999, 30, None)
+
+
+# ---------- Cultivo propio ----------
+
+def test_cultivo_propio_se_guarda_sin_datos_de_la_fao(motor):
+    sector_id = _sector_nuevo()
+
+    sector = c.cambiar_cultivo_propio(AGRICULTOR, sector_id, "  pitaya   roja ")
+
+    assert (sector.crop_id, sector.custom_crop) == (None, "Pitaya roja")
+
+
+def test_cultivo_propio_que_ya_esta_en_la_lista_usa_el_de_la_lista(motor):
+    sector_id = _sector_nuevo()
+
+    sector = c.cambiar_cultivo_propio(AGRICULTOR, sector_id, "TOMATE")
+
+    assert (sector.crop_id, sector.custom_crop) == (_cultivo(motor, "tomate"), None)
+
+
+def test_elegir_cultivo_de_la_lista_quita_el_propio(motor):
+    sector_id = _sector_nuevo()
+    c.cambiar_cultivo_propio(AGRICULTOR, sector_id, "Pitaya")
+
+    sector = c.cambiar_cultivo(AGRICULTOR, sector_id, _cultivo(motor, "mango"))
+
+    assert sector.custom_crop is None
+
+
+@pytest.mark.parametrize(("nombre", "mensaje"), [(" ", "Escribe"), ("x" * 41, "como mucho")])
+def test_cultivo_propio_rechaza_nombres_no_validos(motor, nombre, mensaje):
+    with pytest.raises(ValueError, match=mensaje):
+        c.cambiar_cultivo_propio(AGRICULTOR, _sector_nuevo(), nombre)
+
+
+def test_tecnico_no_cambia_el_cultivo_propio(motor):
+    with pytest.raises(PermissionError):
+        c.cambiar_cultivo_propio(TECNICO, _sector_nuevo(), "Pitaya")
+
+
+def test_dividir_sector_conserva_el_cultivo_propio(motor):
+    sector_id = _sector_nuevo()
+    c.cambiar_cultivo_propio(AGRICULTOR, sector_id, "Pitaya")
+
+    _, nuevo = c.dividir_sector(AGRICULTOR, sector_id, "vertical")
+
+    assert nuevo.custom_crop == "Pitaya"
+
+
+# ---------- Historial de avisos ----------
+
+def _aviso(motor, sensor_id, minutos, **campos) -> int:
+    with Session(motor) as s:
+        alerta = Alert(sensor_id=sensor_id, timestamp=AHORA + timedelta(minutes=minutos), type="LOW",
+                       message=f"aviso {minutos}", **campos)
+        s.add(alerta)
+        s.commit()
+        return alerta.id
+
+
+def test_historial_incluye_los_resueltos_del_mas_nuevo_al_mas_viejo(motor):
+    _aviso(motor, SUELO_INVERNADERO, 0, resolved=True, acknowledged=True, resolved_at=AHORA + timedelta(hours=1))
+    _aviso(motor, SUELO_INVERNADERO, 30)
+
+    historial = c.historial_alertas(AGRICULTOR)
+
+    assert [a.message for a in historial] == ["aviso 30", "aviso 0"]
+    assert historial[1].resolved and historial[1].resolved_at is not None
+    assert (historial[0].parcel_id, historial[0].sector_name) == (INVERNADERO, "Sector 1")
+
+
+def test_historial_solo_muestra_parcelas_que_ve_el_usuario(motor):
+    _aviso(motor, SUELO_INVERNADERO, 0)
+
+    assert c.historial_alertas(_otro_agricultor(motor)) == []
+
+
+def test_historial_respeta_el_limite(motor):
+    for minutos in range(5):
+        _aviso(motor, SUELO_INVERNADERO, minutos)
+
+    assert [a.message for a in c.historial_alertas(AGRICULTOR, limite=2)] == ["aviso 4", "aviso 3"]

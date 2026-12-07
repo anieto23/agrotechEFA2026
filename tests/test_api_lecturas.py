@@ -149,6 +149,7 @@ def test_aviso_se_resuelve_solo_cuando_la_medida_vuelve_a_lo_normal(cliente, cla
 
     [alerta] = _alertas(motor)
     assert alerta.resolved and alerta.acknowledged
+    assert alerta.resolved_at is not None  # el historial muestra cuándo se arregló
     assert alertas_pendientes(AGRICULTOR) == []
     assert datos_panel(AGRICULTOR).alertas == []  # el sector deja de estar marcado
 
