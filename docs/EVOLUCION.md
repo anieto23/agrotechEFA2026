@@ -4,6 +4,7 @@ Registro de cómo ha ido creciendo el proyecto, como piden las bases del reto. L
 **Cada PR añade aquí una línea** (fecha, quién, qué y número de PR). El detalle está en el historial de GitHub.
 
 ## 7-dic-2026
+- **efapro (A, datos):** avisos útiles: al pulsar uno lleva a su sector y sale de la lista; se resuelve solo cuando la medida vuelve a lo normal (p. ej. al regar) y no se repite mientras el problema siga (migración 0006: `resolved` en `alerts`). Las claves de aparato ya no empiezan por «-» (fallaba `--clave`).
 - **efapro (A, datos):** botón «Mi cuenta» a la derecha de los avisos para cambiar la foto de perfil, el nombre visible y la contraseña, o cerrar sesión (migración 0005: `display_name` y `photo` en `users`). Las etiquetas de los sectores pequeños (p. ej. junto a una diagonal) se resumen para no salirse.
 - **efapro (A, datos):** diseño más profesional sin cambiar ninguna función: tema oscuro verde común, tarjetas de cristal, animaciones suaves al aparecer y al pasar el ratón, portada nueva en el inicio de sesión, cabecera fija, carga con tarjetas que brillan y pie de página. Respeta «reducir movimiento» del sistema. Corregido después: el botón de «Iniciar sesión / Registrarse» se descolocaba y los puntos de la cuadrícula de dibujo se movían al pulsarlos.
 

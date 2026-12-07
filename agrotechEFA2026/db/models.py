@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from sqlalchemy import JSON, Column, Index, Text, UniqueConstraint
+from sqlalchemy import false as sa_false
 from sqlmodel import Field, Relationship, SQLModel
 
 # Tipo de medida -> (unidad, mínimo válido, máximo válido). Mismos valores que el simulador.
@@ -169,7 +170,10 @@ class Alert(SQLModel, table=True):
     timestamp: datetime = Field(default_factory=ahora_utc)
     type: str  # "LOW" o "HIGH"
     message: str
+    # Visto: el usuario lo ha abierto y sale de la lista de avisos
     acknowledged: bool = False
+    # Resuelto: la medida ha vuelto a lo normal. Mientras no lo esté, no se crea otro igual
+    resolved: bool = Field(default=False, sa_column_kwargs={"server_default": sa_false()})
 
 
 class Action(SQLModel, table=True):

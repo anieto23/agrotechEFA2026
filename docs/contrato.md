@@ -53,7 +53,7 @@ retiene): el sensor se calibra así (`docs/hardware.md`).
 
 **sensor_data**: `sensor_id` (FK sensors) · `timestamp` (datetime UTC) · `value` (float) · `raw` (str JSON, opcional). Índice por (`sensor_id`, `timestamp`).
 
-**alerts**: `sensor_id` (FK sensors) · `timestamp` · `type` (`LOW` | `HIGH`) · `message` (str) · `acknowledged` (bool).
+**alerts**: `sensor_id` (FK sensors) · `timestamp` · `type` (`LOW` | `HIGH`) · `message` (str) · `acknowledged` (bool: visto, sale de la lista de avisos) · `resolved` (bool: la medida volvió a lo normal; mientras sea `false` no se crea otra alerta igual de ese sensor).
 
 **actions** (órdenes desde la app): `parcel_id` (FK parcels) · `user_id` (FK users) · `type` (ver abajo) · `duration_min` (int, opcional) · `status` (`pending` | `done` | `failed`) · `created_at` · `done_at` (opcional).
 

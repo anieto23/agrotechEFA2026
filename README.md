@@ -126,6 +126,10 @@ python scripts/sensor_manual.py --url http://127.0.0.1:8000
    `sensor_id, timestamp, type, value, unit`, como un sensor real, y en pantalla se ve si ha
    creado un aviso.
 
+**Avisos.** Una medida fuera de los límites crea un aviso (campana). Al pulsarlo lleva al sector y
+sale de la lista; el sector sigue marcado hasta que la medida vuelve a lo normal (por ejemplo, al
+regar), y entonces el aviso se resuelve solo. Mientras el problema siga, no se repite.
+
 La clave se guarda en `sensor_manual.json` (no se sube); `--nueva-clave` crea otra. Con la app
 arrancada con `--single-port`, la dirección es `http://127.0.0.1:3000`.
 
