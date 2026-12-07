@@ -144,13 +144,19 @@ El agricultor puede crear parcelas de interior o exterior, dibujar contornos y s
 asignar cultivos y gestionar sensores; el técnico puede consultar los datos compartidos.
 Al eliminar una parcela o sector también se eliminan sus datos dependientes.
 
+La parcela se crea en 5 pasos: tipo (tarjetas Interior / Exterior), nombre y ubicación,
+superficie, contorno y sectores. Provincia y municipio se eligen de la lista oficial del INE
+(`data/municipios.json`). Al dibujar un sector se pueden marcar puntos fuera de la parcela o
+encima de otro sector: se guarda solo la parte libre dentro de la parcela (con `shapely`).
+
 Los contornos dibujados de parcelas y sectores se guardan como vértices JSON normalizados
 en la cuadrícula 0–100; no representan coordenadas geográficas ni distancias reales. Los
 sectores con `outline` vacío siguen usando límites rectangulares. Las medias ignoran
 sectores sin lectura para esa magnitud. Los valores óptimos se muestran solo si existen en
 la tabla de cultivos y rangos; no se inventan umbrales.
 
-Al abrir una parcela se consulta el tiempo actual para su municipio mediante Open-Meteo;
+Al abrir una parcela se consulta el tiempo actual para su municipio mediante Open-Meteo
+(si el servicio no conoce un pueblo pequeño, se usa la capital de la provincia y se avisa);
 el widget muestra temperatura, sensación térmica, humedad, precipitación y viento, e
 incluye la atribución CC BY 4.0. El acceso gratuito de Open-Meteo es para uso no comercial.
 La migración `0004` añade el contorno opcional de los sectores sin alterar los sectores

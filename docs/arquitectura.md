@@ -14,8 +14,11 @@
   las altas, cambios y eliminaciones con las funciones de consultas; los permisos se verifican
   en la base de datos. El técnico ve los datos compartidos sin controles de edición. El estado
   presenta carga y errores de conexión. La consulta meteorológica se ejecuta en segundo plano.
+- `agrotechEFA2026/services/municipios.py` lee `data/municipios.json` (INE, 1-ene-2026) para
+  elegir provincia y municipio al crear una parcela.
 - `agrotechEFA2026/services/meteorologia.py` encuentra las coordenadas del municipio y la
-  provincia con Open-Meteo Geocoding y obtiene sus condiciones actuales. El widget atribuye
+  provincia con Open-Meteo Geocoding (acepta nombres bilingües y los nombres de provincia del
+  servicio; si no lo encuentra, usa la capital y lo indica) y obtiene sus condiciones actuales. El widget atribuye
   los datos a Open-Meteo bajo CC BY 4.0; el acceso gratuito del proveedor es no comercial.
 - `agrotechEFA2026/components/parcel_map.py` muestra la forma de una parcela y permite abrir
   sectores rectangulares o con contorno dibujado.
@@ -26,8 +29,9 @@
 
 El panel trabaja con datos de la cuenta autenticada. Las parcelas y sectores dibujados guardan
 sus vértices en JSON normalizado (0–100); para los sectores, `outline` es opcional y vacío
-significa que se usan los límites rectangulares existentes. El panel valida que los nuevos
-sectores queden dentro de la parcela y no se solapen. Los dibujos no representan coordenadas
+significa que se usan los límites rectangulares existentes. Al guardar un sector nuevo, el panel
+recorta el dibujo con `shapely` a la parte libre dentro de la parcela (sin solapes; si queda
+partido, el trozo mayor). Los dibujos no representan coordenadas
 reales ni están a escala. La media de cada magnitud incluye los sectores que sí tienen una
 lectura y excluye los que no tienen sensor o dato disponible. Las opciones de cultivo salen
 de `crops`; los rangos solo se usan cuando están guardados con una fuente.

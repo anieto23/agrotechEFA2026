@@ -6,10 +6,15 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import reflex as rx
+import shapely
+from shapely import affinity
+from shapely.geometry import Point, Polygon
+from shapely.ops import unary_union
 from sqlalchemy.exc import SQLAlchemyError
 
 from ..components import colors
 from ..db import consultas
+from ..services import municipios
 from ..services.meteorologia import ErrorMeteorologia, obtener_meteorologia_actual
 from .auth_state import AuthState
 
@@ -24,6 +29,12 @@ FORMAS = {
 }
 OPCION_SECTOR_UNICO = "Un solo sector para toda la parcela"
 OPCION_DIVIDIR_SECTORES = "Dividir y dibujar sectores"
+TIPO_INTERIOR = "Interior (invernadero)"
+TIPO_EXTERIOR = "Exterior (campo)"
+
+# Pasos del asistente de parcela nueva, en orden
+PASO_TIPO, PASO_DATOS, PASO_SUPERFICIE, PASO_CONTORNO, PASO_SECTORES = range(1, 6)
+TOTAL_PASOS_CREACION = PASO_SECTORES
 
 PUNTOS_CUADRICULA = (7, 14, 21, 29, 36, 43, 50, 57, 64, 72, 79, 86, 93)
 ZOOM_MINIMO = 100
@@ -165,26 +176,24 @@ def validar_paso_creacion_parcela(
     superficie: str,
     vertices: list[dict[str, int]] | None = None,
     opcion_sectores: str = "",
-    tipo_parcela: str = "Exterior (campo)",
+    tipo_parcela: str = TIPO_EXTERIOR,
 ) -> str:
     """Devuelve el error del paso actual o una cadena vacía si es válido."""
-    if paso == 1:
+    if paso == PASO_TIPO:
+        if tipo_parcela not in (TIPO_INTERIOR, TIPO_EXTERIOR):
+            return "Elige interior (invernadero) o exterior (campo)."
+        return ""
+    if paso == PASO_DATOS:
         if not nombre.strip():
             return "Escribe un nombre para la parcela."
         if len(nombre.strip()) > 80:
             return "El nombre no puede superar 80 caracteres."
-        if not municipio.strip():
-            return "Escribe el municipio de la parcela."
-        if len(municipio.strip()) > 80:
-            return "El municipio no puede superar 80 caracteres."
-        if not provincia.strip():
-            return "Escribe la provincia de la parcela."
-        if len(provincia.strip()) > 80:
-            return "La provincia no puede superar 80 caracteres."
-        if tipo_parcela not in ("Interior (invernadero)", "Exterior (campo)"):
-            return "Elige interior (invernadero) o exterior (campo)."
+        if provincia not in municipios.provincias():
+            return "Elige la provincia de la parcela."
+        if not municipios.ubicacion_valida(municipio.strip(), provincia):
+            return f"Elige un municipio de la lista de {provincia}."
         return ""
-    if paso == 2:
+    if paso == PASO_SUPERFICIE:
         try:
             area = float(superficie)
         except (TypeError, ValueError):
@@ -192,13 +201,13 @@ def validar_paso_creacion_parcela(
         if not math.isfinite(area) or area <= 0:
             return "La superficie debe ser mayor que 0 m²."
         return ""
-    if paso == 3:
+    if paso == PASO_CONTORNO:
         try:
             construir_contorno(vertices or [])
         except ValueError as error:
             return str(error)
         return ""
-    if paso == 4:
+    if paso == PASO_SECTORES:
         if opcion_sectores in (OPCION_SECTOR_UNICO, OPCION_DIVIDIR_SECTORES):
             return ""
         return "Elige si quieres dejar un sector único o dibujar varios."
@@ -275,18 +284,6 @@ def _segmentos_intersectan(
         or (o2 == 0 and _sobre_segmento(a, b, d))
         or (o3 == 0 and _sobre_segmento(c, d, a))
         or (o4 == 0 and _sobre_segmento(c, d, b))
-    )
-
-
-def _cruzan_en_interior(
-    a: tuple[float, float],
-    b: tuple[float, float],
-    c: tuple[float, float],
-    d: tuple[float, float],
-) -> bool:
-    return (
-        _orientacion(a, b, c) * _orientacion(a, b, d) < 0
-        and _orientacion(c, d, a) * _orientacion(c, d, b) < 0
     )
 
 
@@ -467,31 +464,6 @@ def _tamano_etiqueta(margen: float) -> str:
     return "mini"
 
 
-def _segmento_dentro_poligono(
-    inicio: tuple[float, float],
-    fin: tuple[float, float],
-    poligono: list[tuple[float, float]],
-) -> bool:
-    parametros = [0.0, 1.0]
-    for borde, fin_borde in zip(poligono, poligono[1:] + poligono[:1]):
-        parametros.extend(
-            _parametros_interseccion(inicio, fin, borde, fin_borde)
-        )
-
-    ordenados = sorted(set(parametros))
-    for punto in (inicio, fin):
-        if not _punto_en_poligono(punto, poligono):
-            return False
-    for t1, t2 in zip(ordenados, ordenados[1:]):
-        muestra = (
-            inicio[0] + (fin[0] - inicio[0]) * ((t1 + t2) / 2),
-            inicio[1] + (fin[1] - inicio[1]) * ((t1 + t2) / 2),
-        )
-        if not _punto_en_poligono(muestra, poligono):
-            return False
-    return True
-
-
 def _vertices_css(contorno: str) -> list[tuple[float, float]]:
     coincidencia = re.fullmatch(r"polygon\((.*)\)", contorno.strip())
     if coincidencia is None:
@@ -509,15 +481,6 @@ def vertices_parcela(parcela: dict[str, str]) -> list[tuple[float, float]]:
     if parcela.get("shape") == "dibujada":
         return _vertices_css(parcela.get("outline", ""))
     return FORMAS_POLIGONO.get(parcela.get("shape", "rectangulo"), FORMAS_POLIGONO["rectangulo"])
-
-
-def punto_en_parcela(
-    punto: tuple[float, float], parcela: dict[str, str], incluir_borde: bool = True
-) -> bool:
-    if parcela.get("shape") == "circulo":
-        distancia = ((punto[0] - 50) / 49) ** 2 + ((punto[1] - 50) / 48) ** 2
-        return distancia <= 1 if incluir_borde else distancia < 1
-    return _punto_en_poligono(punto, vertices_parcela(parcela), incluir_borde)
 
 
 def _vertices_sector(sector: dict[str, str]) -> list[tuple[float, float]]:
@@ -703,49 +666,66 @@ def reemplazar_geometria_sector(
     ]
 
 
-def validar_sector_dibujado(
+# Trozos más pequeños que esto (en %² del plano) no cuentan como sector: son restos del recorte.
+AREA_MINIMA_SECTOR = 1.0
+
+
+def _figura_parcela(parcela: dict[str, str]) -> Polygon:
+    if parcela.get("shape") == "circulo":
+        # Misma elipse que dibuja el plano: centro (50, 50) y radios 49 % y 48 %.
+        return affinity.scale(Point(50, 50).buffer(1, quad_segs=16), 49, 48)
+    return Polygon(vertices_parcela(parcela)).buffer(0)
+
+
+def _numero_limpio(valor: float) -> float | int:
+    redondeado = round(valor, 2)
+    return int(redondeado) if redondeado == int(redondeado) else redondeado
+
+
+def recortar_sector_dibujado(
     parcela: dict[str, str],
     vertices: list[dict[str, int]],
     sectores_existentes: list[dict[str, str]],
-) -> str:
-    """Rechaza sectores fuera de la parcela o que se solapen con otros sectores."""
+) -> tuple[list[dict[str, float]], str, str]:
+    """Se queda con la parte del dibujo que cae dentro de la parcela y fuera de otros sectores.
 
-    contorno = construir_contorno(vertices)
-    puntos = [(vertice["x"], vertice["y"]) for vertice in vertices]
-    for punto, siguiente in zip(puntos, puntos[1:] + puntos[:1]):
-        if parcela.get("shape") == "circulo":
-            dentro = punto_en_parcela(punto, parcela) and punto_en_parcela(
-                siguiente, parcela
-            )
-        else:
-            dentro = _segmento_dentro_poligono(
-                punto,
-                siguiente,
-                vertices_parcela(parcela),
-            )
-        if not dentro:
-            if not punto_en_parcela(punto, parcela) or not punto_en_parcela(
-                siguiente, parcela
-            ):
-                raise ValueError("Todos los vértices deben quedar dentro de la parcela.")
-            raise ValueError("Los lados del sector deben quedar dentro de la parcela.")
+    Devuelve los vértices recortados, su contorno CSS y un aviso para el agricultor
+    (vacío si el dibujo no se ha tenido que recortar).
+    """
 
-    for existente in sectores_existentes:
-        otros_puntos = _vertices_sector(existente)
-        if set(puntos) == set(otros_puntos):
-            raise ValueError("Los sectores no pueden solaparse.")
-        for inicio, fin in zip(puntos, puntos[1:] + puntos[:1]):
-            for otro_inicio, otro_fin in zip(
-                otros_puntos, otros_puntos[1:] + otros_puntos[:1]
-            ):
-                if _cruzan_en_interior(inicio, fin, otro_inicio, otro_fin):
-                    raise ValueError("Los sectores no pueden solaparse.")
-        if any(_punto_en_poligono(punto, otros_puntos, False) for punto in puntos):
-            raise ValueError("Los sectores no pueden solaparse.")
-        if any(_punto_en_poligono(punto, puntos, False) for punto in otros_puntos):
-            raise ValueError("Los sectores no pueden solaparse.")
+    construir_contorno(vertices)  # al menos tres vértices, sin repetir y sin cruces
+    dibujo = Polygon([(vertice["x"], vertice["y"]) for vertice in vertices])
+    ocupado = unary_union(
+        [Polygon(_vertices_sector(sector)).buffer(0) for sector in sectores_existentes]
+    )
+    libre = shapely.set_precision(
+        dibujo.intersection(_figura_parcela(parcela)).difference(ocupado), 0.01
+    )
+    piezas = [
+        pieza
+        for pieza in getattr(libre, "geoms", [libre])
+        if isinstance(pieza, Polygon) and pieza.area >= AREA_MINIMA_SECTOR
+    ]
+    if not piezas:
+        raise ValueError(
+            "El dibujo no tiene zona libre dentro de la parcela: los sectores no pueden solaparse."
+        )
+    pieza = max(piezas, key=lambda candidata: candidata.area).simplify(0.05)
+    if pieza.interiors:
+        raise ValueError("Un sector no puede rodear a otro: dibújalo a un lado.")
 
-    return contorno
+    recortados = [
+        {"x": _numero_limpio(x), "y": _numero_limpio(y)}
+        for x, y in list(pieza.exterior.coords)[:-1]
+    ]
+    contorno = construir_contorno(recortados)
+    if len(piezas) > 1:
+        aviso = "El dibujo quedaba partido en varios trozos; se ha guardado el más grande."
+    elif abs(pieza.area - dibujo.area) > AREA_MINIMA_SECTOR / 10:
+        aviso = "Se ha guardado solo la parte del dibujo que queda libre dentro de la parcela."
+    else:
+        aviso = ""
+    return recortados, contorno, aviso
 
 
 def calcular_medias(sectores: list[dict[str, str]]) -> list[dict[str, str]]:
@@ -1168,6 +1148,7 @@ def _meteorologia_vacia() -> dict[str, str]:
         "condicion": "",
         "icono": "",
         "actualizado": "",
+        "nota": "",
     }
 
 
@@ -1449,7 +1430,7 @@ class DashboardState(rx.State):
     vertices_nueva_parcela: list[dict[str, str]] = []
     error_formulario: str = ""
     mensaje_formulario: str = ""
-    tipo_parcela_nueva: str = "Exterior (campo)"
+    tipo_parcela_nueva: str = ""
 
     meteorologia_actual: dict[str, str] = _meteorologia_vacia()
     meteorologia_cargando: bool = False
@@ -1660,6 +1641,24 @@ class DashboardState(rx.State):
         return f"polygon({coordenadas})"
 
     @rx.var
+    def contorno_sector_recortado(self) -> str:
+        """Parte del dibujo que se guardará: dentro de la parcela y sin pisar otros sectores."""
+        if len(self.vertices_sector_en_edicion) < 3:
+            return "none"
+        try:
+            _, contorno, _ = recortar_sector_dibujado(
+                self.parcela_seleccionada,
+                [
+                    {"x": int(punto["x"]), "y": int(punto["y"])}
+                    for punto in self.vertices_sector_en_edicion
+                ],
+                [*self.sectores_visibles_en_dibujo, *self.sectores_dibujados_temporales],
+            )
+        except ValueError:
+            return "none"
+        return contorno
+
+    @rx.var
     def ancho_lienzo_zoom(self) -> str:
         return f"{self.zoom_porcentaje}%"
 
@@ -1723,7 +1722,7 @@ class DashboardState(rx.State):
                 paso = int(ruta[1])
             except ValueError:
                 return rx.redirect("/nueva-parcela/1")
-            if paso not in (1, 2, 3, 4):
+            if not PASO_TIPO <= paso <= TOTAL_PASOS_CREACION:
                 return rx.redirect("/nueva-parcela/1")
             for paso_previo in range(1, paso):
                 error = validar_paso_creacion_parcela(
@@ -1829,16 +1828,34 @@ class DashboardState(rx.State):
 
     @rx.event
     def actualizar_provincia(self, valor: str):
+        if valor not in municipios.provincias():
+            self.error_formulario = "Elige la provincia de la parcela."
+            return
+        if valor != self.nueva_provincia:
+            # El municipio elegido era de la provincia anterior
+            self.nuevo_municipio = ""
         self.nueva_provincia = valor
+        self.error_formulario = ""
+
+    @rx.var
+    def provincias_disponibles(self) -> list[str]:
+        return municipios.provincias()
+
+    @rx.var
+    def municipios_disponibles(self) -> list[str]:
+        return municipios.municipios_de(self.nueva_provincia)
 
     @rx.event
-    def actualizar_tipo_parcela(self, valor: str):
-        if valor in ("Interior (invernadero)", "Exterior (campo)"):
-            self.tipo_parcela_nueva = valor
-            self.error_formulario = ""
-            self.mensaje_formulario = ""
-        else:
+    def elegir_tipo_parcela(self, valor: str):
+        if valor not in (TIPO_INTERIOR, TIPO_EXTERIOR):
             self.error_formulario = "Elige interior (invernadero) o exterior (campo)."
+            return
+        self.tipo_parcela_nueva = valor
+        self.error_formulario = ""
+        self.mensaje_formulario = ""
+        # Elegir la tarjeta ya es la respuesta del paso: se pasa al siguiente
+        self.paso_creacion_parcela = PASO_DATOS
+        return rx.redirect(f"/nueva-parcela/{PASO_DATOS}")
 
     @rx.event
     def agregar_vertice(self, x: int, y: int):
@@ -1934,10 +1951,7 @@ class DashboardState(rx.State):
         if x not in PUNTOS_CUADRICULA or y not in PUNTOS_CUADRICULA:
             self.error_dibujo_sector = "El punto seleccionado no está en la cuadrícula."
             return
-        punto = (x, y)
-        if not punto_en_parcela(punto, self.parcela_seleccionada):
-            self.error_dibujo_sector = "El vértice debe quedar dentro de la parcela."
-            return
+        # Se admiten puntos fuera de la parcela: al guardar se recorta lo que sobra.
         if any(
             vertice["x"] == str(x) and vertice["y"] == str(y)
             for vertice in self.vertices_sector_en_edicion
@@ -1971,7 +1985,7 @@ class DashboardState(rx.State):
             for punto in self.vertices_sector_en_edicion
         ]
         try:
-            contorno = validar_sector_dibujado(
+            vertices, contorno, aviso_recorte = recortar_sector_dibujado(
                 self.parcela_seleccionada,
                 vertices,
                 [
@@ -2011,8 +2025,8 @@ class DashboardState(rx.State):
             self.vertices_sector_en_edicion = []
             self.error_dibujo_sector = ""
             self.mensaje_dibujo_sector = (
-                "Contorno guardado; se conservan el cultivo y los sensores."
-            )
+                f"{aviso_recorte} Contorno guardado; se conservan el cultivo y los sensores."
+            ).strip()
             await self._recargar_datos(auth._usuario_id)
             return rx.redirect(f"/parcelas/{self.parcela_id_seleccionada}")
 
@@ -2053,7 +2067,7 @@ class DashboardState(rx.State):
         ]
         self.vertices_sector_en_edicion = []
         self.error_dibujo_sector = ""
-        self.mensaje_dibujo_sector = f"{nuevo['name']} añadido al plano."
+        self.mensaje_dibujo_sector = f"{aviso_recorte} {nuevo['name']} añadido al plano.".strip()
 
     @rx.event
     async def terminar_dibujo_sectores(self):
@@ -2385,7 +2399,7 @@ class DashboardState(rx.State):
 
     @rx.event
     def avanzar_paso_creacion_parcela(self):
-        if self.paso_creacion_parcela not in (1, 2, 3):
+        if not PASO_TIPO <= self.paso_creacion_parcela < TOTAL_PASOS_CREACION:
             return
         error = validar_paso_creacion_parcela(
             self.paso_creacion_parcela,
@@ -2455,7 +2469,7 @@ class DashboardState(rx.State):
             {"x": int(punto["x"]), "y": int(punto["y"])}
             for punto in self.vertices_nueva_parcela
         ]
-        for paso in (1, 2, 3, 4):
+        for paso in range(PASO_TIPO, TOTAL_PASOS_CREACION + 1):
             error = validar_paso_creacion_parcela(
                 paso,
                 nombre,
@@ -2476,7 +2490,7 @@ class DashboardState(rx.State):
             return rx.redirect("/login")
         tipo = (
             "indoor"
-            if self.tipo_parcela_nueva == "Interior (invernadero)"
+            if self.tipo_parcela_nueva == TIPO_INTERIOR
             else "outdoor"
         )
         try:
@@ -2512,7 +2526,7 @@ class DashboardState(rx.State):
         self.nueva_area = ""
         self.nuevo_municipio = ""
         self.nueva_provincia = ""
-        self.tipo_parcela_nueva = "Exterior (campo)"
+        self.tipo_parcela_nueva = ""
         self.paso_creacion_parcela = 1
         self.error_formulario = ""
         self.vertices_nueva_parcela = []

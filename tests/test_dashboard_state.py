@@ -44,7 +44,14 @@ from agrotechEFA2026.state.dashboard_state import (
     OPCION_SECTOR_UNICO,
     reemplazar_geometria_sector,
     validar_paso_creacion_parcela,
-    validar_sector_dibujado,
+    PASO_CONTORNO,
+    PASO_DATOS,
+    PASO_SECTORES,
+    PASO_SUPERFICIE,
+    PASO_TIPO,
+    TIPO_EXTERIOR,
+    TIPO_INTERIOR,
+    recortar_sector_dibujado,
 )
 
 
@@ -83,43 +90,46 @@ def test_rechaza_rutas_de_navegacion_desconocidas(ruta):
     ("nombre", "municipio", "provincia", "esperado"),
     [
         ("", "Motril", "Granada", "Escribe un nombre para la parcela."),
-        ("Huerto", "", "Granada", "Escribe el municipio de la parcela."),
-        ("Huerto", "Motril", "", "Escribe la provincia de la parcela."),
+        ("Huerto", "", "Granada", "Elige un municipio de la lista de Granada."),
+        ("Huerto", "Motril", "", "Elige la provincia de la parcela."),
+        ("Huerto", "Motril", "Grenada", "Elige la provincia de la parcela."),
+        ("Huerto", "Motril", "Almería", "Elige un municipio de la lista de Almería."),
     ],
 )
-def test_paso_datos_parcela_exige_nombre_y_ubicacion(
+def test_paso_datos_parcela_exige_nombre_y_ubicacion_oficial(
     nombre, municipio, provincia, esperado
 ):
     assert validar_paso_creacion_parcela(
-        1, nombre, municipio, provincia, "100"
+        PASO_DATOS, nombre, municipio, provincia, "100"
     ) == esperado
 
 
 @pytest.mark.parametrize("superficie", ["", "abc", "0", "-2", "nan", "inf"])
 def test_paso_superficie_rechaza_valores_no_validos(superficie):
     assert validar_paso_creacion_parcela(
-        2, "Huerto", "Motril", "Granada", superficie
+        PASO_SUPERFICIE, "Huerto", "Motril", "Granada", superficie
     ) != ""
 
 
 def test_pasos_datos_y_superficie_aceptan_datos_validos():
     assert validar_paso_creacion_parcela(
-        1, "Huerto", "Motril", "Granada", "100"
+        PASO_DATOS, "Huerto", "Motril", "Granada", "100"
     ) == ""
     assert validar_paso_creacion_parcela(
-        2, "Huerto", "Motril", "Granada", "100"
+        PASO_SUPERFICIE, "Huerto", "Motril", "Granada", "100"
     ) == ""
 
 
-def test_paso_datos_rechaza_tipo_de_parcela_no_valido():
+@pytest.mark.parametrize(("tipo", "esperado"), [
+    (TIPO_INTERIOR, ""),
+    (TIPO_EXTERIOR, ""),
+    ("", "Elige interior (invernadero) o exterior (campo)."),  # aún no ha pulsado ninguna tarjeta
+    ("Garaje", "Elige interior (invernadero) o exterior (campo)."),
+])
+def test_primer_paso_exige_elegir_interior_o_exterior(tipo, esperado):
     assert validar_paso_creacion_parcela(
-        1,
-        "Huerto",
-        "Motril",
-        "Granada",
-        "100",
-        tipo_parcela="Garaje",
-    ) == "Elige interior (invernadero) o exterior (campo)."
+        PASO_TIPO, "", "", "", "", tipo_parcela=tipo
+    ) == esperado
 
 
 def test_adaptador_carga_datos_y_alertas_pendientes_desde_la_base(claves, motor):
@@ -167,7 +177,7 @@ def test_adaptador_carga_datos_y_alertas_pendientes_desde_la_base(claves, motor)
 
 def test_paso_contorno_exige_un_poligono_valido():
     assert validar_paso_creacion_parcela(
-        3, "Huerto", "Motril", "Granada", "100"
+        PASO_CONTORNO, "Huerto", "Motril", "Granada", "100"
     ) == "Añade al menos tres vértices para cerrar el contorno."
 
 
@@ -177,13 +187,13 @@ def test_paso_contorno_exige_un_poligono_valido():
 )
 def test_paso_sectores_exige_una_eleccion_valida(opcion):
     assert validar_paso_creacion_parcela(
-        4, "Huerto", "Motril", "Granada", "100", opcion_sectores=opcion
+        PASO_SECTORES, "Huerto", "Motril", "Granada", "100", opcion_sectores=opcion
     ) == ""
 
 
 def test_paso_sectores_no_acepta_la_opcion_pendiente():
     assert validar_paso_creacion_parcela(
-        4, "Huerto", "Motril", "Granada", "100"
+        PASO_SECTORES, "Huerto", "Motril", "Granada", "100"
     ) == "Elige si quieres dejar un sector único o dibujar varios."
 
 
@@ -611,120 +621,80 @@ def test_construir_contorno_rechaza_lados_que_se_cruzan():
         construir_contorno(vertices)
 
 
+def _cuadrado(x1, y1, x2, y2):
+    return [{"x": x1, "y": y1}, {"x": x2, "y": y1}, {"x": x2, "y": y2}, {"x": x1, "y": y2}]
+
+
+def _rectangulo_existente(left, top, width, height):
+    return {"left": str(left), "top": str(top), "width": str(width), "height": str(height), "outline": ""}
+
+
 def test_sector_dibujado_admite_huecos_y_bordes_compartidos():
-    parcela = {"shape": "rectangulo"}
-    sector_existente = {
-        "left": "0",
-        "top": "0",
-        "width": "50",
-        "height": "100",
-        "outline": "",
-    }
-    vertices = [
-        {"x": 50, "y": 0},
-        {"x": 100, "y": 0},
-        {"x": 100, "y": 100},
-        {"x": 50, "y": 100},
-    ]
+    vertices, contorno, aviso = recortar_sector_dibujado(
+        {"shape": "rectangulo"}, _cuadrado(50, 0, 100, 100), [_rectangulo_existente(0, 0, 50, 100)]
+    )
 
-    contorno = validar_sector_dibujado(parcela, vertices, [sector_existente])
+    assert sorted((v["x"], v["y"]) for v in vertices) == [(50, 0), (50, 100), (100, 0), (100, 100)]
+    assert contorno.startswith("polygon(") and "50% 0%" in contorno
+    assert aviso == ""
 
-    assert contorno == "polygon(50% 0%, 100% 0%, 100% 100%, 50% 100%)"
+
+def test_sector_dibujado_fuera_de_la_parcela_se_recorta_al_borde():
+    # Parcela dibujada que ocupa la mitad izquierda; el sector se sale por la derecha
+    parcela = {"shape": "dibujada", "outline": "polygon(7% 7%, 50% 7%, 50% 93%, 7% 93%)"}
+
+    vertices, _, aviso = recortar_sector_dibujado(parcela, _cuadrado(29, 29, 79, 72), [])
+
+    assert sorted((v["x"], v["y"]) for v in vertices) == [(29, 29), (29, 72), (50, 29), (50, 72)]
+    assert "parte del dibujo" in aviso
+
+
+def test_sector_en_circulo_queda_dentro_de_la_elipse():
+    vertices, _, aviso = recortar_sector_dibujado({"shape": "circulo"}, _cuadrado(7, 7, 93, 93), [])
+
+    assert aviso
+    for v in vertices:
+        assert ((v["x"] - 50) / 49) ** 2 + ((v["y"] - 50) / 48) ** 2 <= 1.001
+
+
+def test_sector_que_pisa_otro_se_queda_con_la_zona_libre():
+    vertices, _, aviso = recortar_sector_dibujado(
+        {"shape": "rectangulo"}, _cuadrado(20, 30, 60, 60), [_rectangulo_existente(40, 20, 40, 50)]
+    )
+
+    assert sorted((v["x"], v["y"]) for v in vertices) == [(20, 30), (20, 60), (40, 30), (40, 60)]
+    assert aviso
+
+
+def test_sector_partido_en_dos_guarda_el_trozo_mas_grande():
+    # Una franja vertical ocupada parte el dibujo en un trozo izquierdo (10 %) y otro derecho (40 %)
+    vertices, _, aviso = recortar_sector_dibujado(
+        {"shape": "rectangulo"}, _cuadrado(10, 10, 70, 50), [_rectangulo_existente(20, 0, 10, 100)]
+    )
+
+    assert min(v["x"] for v in vertices) == 30
+    assert "varios trozos" in aviso
 
 
 @pytest.mark.parametrize(
-    ("parcela", "vertices", "error"),
+    ("dibujo", "existente", "error"),
     [
-        (
-            {"shape": "circulo"},
-            [
-                {"x": 7, "y": 7},
-                {"x": 93, "y": 7},
-                {"x": 93, "y": 93},
-                {"x": 7, "y": 93},
-            ],
-            "dentro de la parcela",
-        ),
-        (
-            {
-                "shape": "dibujada",
-                "outline": (
-                    "polygon(0% 0%, 100% 0%, 100% 100%, 60% 100%, "
-                    "60% 40%, 40% 40%, 40% 100%, 0% 100%)"
-                ),
-            },
-            [
-                {"x": 20, "y": 80},
-                {"x": 80, "y": 80},
-                {"x": 80, "y": 90},
-                {"x": 20, "y": 90},
-            ],
-            "lados del sector",
-        ),
+        (_cuadrado(30, 30, 70, 70), _rectangulo_existente(10, 10, 80, 80), "no pueden solaparse"),
+        (_cuadrado(10, 10, 40, 40), _rectangulo_existente(10, 10, 30, 30), "no pueden solaparse"),
+        (_cuadrado(10, 10, 90, 90), _rectangulo_existente(40, 40, 20, 20), "rodear"),
     ],
+    ids=["dentro-de-otro", "igual-que-otro", "rodea-a-otro"],
 )
-def test_sector_dibujado_rechaza_geometria_fuera_de_la_parcela(
-    parcela, vertices, error
-):
+def test_sector_sin_zona_libre_valida_se_rechaza(dibujo, existente, error):
     with pytest.raises(ValueError, match=error):
-        validar_sector_dibujado(parcela, vertices, [])
+        recortar_sector_dibujado({"shape": "rectangulo"}, dibujo, [existente])
 
 
-def test_sector_dibujado_rechaza_solapamiento_parcial():
-    sector_existente = {
-        "left": "40",
-        "top": "20",
-        "width": "40",
-        "height": "50",
-        "outline": "",
-    }
-    vertices = [
-        {"x": 20, "y": 30},
-        {"x": 60, "y": 30},
-        {"x": 60, "y": 60},
-        {"x": 20, "y": 60},
-    ]
+def test_sector_dibujado_del_todo_fuera_de_la_parcela_se_rechaza():
+    parcela = {"shape": "dibujada", "outline": "polygon(7% 7%, 36% 7%, 36% 36%, 7% 36%)"}
 
-    with pytest.raises(ValueError, match="no pueden solaparse"):
-        validar_sector_dibujado({"shape": "rectangulo"}, vertices, [sector_existente])
-
-
-def test_sector_dibujado_rechaza_sector_contenido_en_otro():
-    sector_existente = {
-        "left": "10",
-        "top": "10",
-        "width": "80",
-        "height": "80",
-        "outline": "",
-    }
-    vertices = [
-        {"x": 30, "y": 30},
-        {"x": 70, "y": 30},
-        {"x": 70, "y": 70},
-        {"x": 30, "y": 70},
-    ]
-
-    with pytest.raises(ValueError, match="no pueden solaparse"):
-        validar_sector_dibujado({"shape": "rectangulo"}, vertices, [sector_existente])
-
-
-def test_sector_dibujado_rechaza_solapamiento_de_igual_forma():
-    sector_existente = {
-        "left": "10",
-        "top": "10",
-        "width": "30",
-        "height": "30",
-        "outline": "",
-    }
-    vertices = [
-        {"x": 10, "y": 10},
-        {"x": 40, "y": 10},
-        {"x": 40, "y": 40},
-        {"x": 10, "y": 40},
-    ]
-
-    with pytest.raises(ValueError, match="no pueden solaparse"):
-        validar_sector_dibujado({"shape": "rectangulo"}, vertices, [sector_existente])
+    with pytest.raises(ValueError, match="zona libre"):
+        recortar_sector_dibujado(parcela, _cuadrado(57, 57, 93, 93), [])
 
 
 def test_calcula_media_de_sectores_con_lectura_y_omite_los_sin_datos():

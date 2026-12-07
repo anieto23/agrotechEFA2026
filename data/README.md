@@ -6,7 +6,7 @@ medidas, la presentación… Los documentos de texto van en
 
 | Carpeta | Qué va dentro | Ejemplos |
 |---|---|---|
-| `data/` (directamente) | Archivos que **lee la app**. No los muevas: el código los busca ahí | `cultivos.json` (lo usa el riego de D) |
+| `data/` (directamente) | Archivos que **lee la app**. No los muevas: el código los busca ahí | `cultivos.json` (lo usa el riego de D), `municipios.json` (provincias y municipios del INE a 1-ene-2026) |
 | `data/tablas/` | Hojas de cálculo y datos en tabla | `.csv`, `.xlsx`, `.ods`, medidas reales de sensores |
 | `data/imagenes/` | Fotos y capturas (no las que muestra la web) | fotos de la parcela o del montaje, capturas del panel |
 | `data/presentacion/` | Material de la entrega y de la final | diapositivas, vídeo, póster |

@@ -14,6 +14,24 @@ class ErrorMeteorologia(ValueError):
     """Error legible para mostrar cuando no se puede consultar el tiempo."""
 
 
+# Nombres de provincia que el geocodificador escribe distinto que el INE (bilingües o antiguos)
+ALIAS_PROVINCIA = {
+    "araba": "alava", "gipuzkoa": "guipuzcoa", "bizkaia": "vizcaya", "ourense": "orense",
+    "girona": "gerona", "lleida": "lerida", "balears": "baleares", "alacant": "alicante",
+    "castello": "castellon",
+}
+PREFIJOS_PROVINCIA = ("provincia de ", "provincia ", "ciudad autonoma de ")
+ARTICULOS_PROVINCIA = ("las ", "la ", "los ", "el ", "a ", "illes ", "islas ")
+# Capitales cuyo nombre no es el de su provincia; en las demás coinciden
+CAPITALES = {
+    "Araba/Álava": "Vitoria-Gasteiz", "Asturias": "Oviedo", "Bizkaia": "Bilbao",
+    "Cantabria": "Santander", "Gipuzkoa": "Donostia/San Sebastián", "Illes Balears": "Palma",
+    "La Rioja": "Logroño", "Las Palmas": "Las Palmas de Gran Canaria", "Navarra": "Pamplona/Iruña",
+    "Alicante/Alacant": "Alicante/Alacant", "Castellón/Castelló": "Castelló de la Plana",
+    "Valencia/València": "València",
+}
+
+
 def _normalizar(texto: str) -> str:
     texto = (
         unicodedata.normalize("NFKD", texto)
@@ -21,12 +39,21 @@ def _normalizar(texto: str) -> str:
         .decode("ascii")
         .casefold()
     )
-    texto = " ".join(texto.split())
-    if texto.startswith("provincia de "):
-        texto = texto[len("provincia de "):]
-    elif texto.startswith("provincia "):
-        texto = texto[len("provincia "):]
-    return texto
+    return " ".join(texto.split())
+
+
+def _claves_provincia(texto: str) -> set[str]:
+    """«Provincia de las Islas Baleares» e «Illes Balears» dan la misma clave: «baleares»."""
+    claves = set()
+    for parte in texto.split("/"):
+        parte = _normalizar(parte)
+        for prefijo in PREFIJOS_PROVINCIA:
+            parte = parte.removeprefix(prefijo)
+        for articulo in ARTICULOS_PROVINCIA:
+            parte = parte.removeprefix(articulo)
+        if parte:
+            claves.add(ALIAS_PROVINCIA.get(parte, parte))
+    return claves
 
 
 def _obtener_json(url: str, parametros: dict) -> dict:
@@ -44,6 +71,15 @@ def _obtener_json(url: str, parametros: dict) -> dict:
     return datos
 
 
+def _prioridad(resultado: dict, nombres: set[str]) -> tuple[bool, bool, int]:
+    # Primero el nombre exacto, luego los núcleos de población (no aeropuertos) y después los más poblados
+    return (
+        _normalizar(str(resultado.get("name", ""))) in nombres,
+        str(resultado.get("feature_code", "")).startswith("PPL"),
+        int(resultado.get("population") or 0),
+    )
+
+
 @lru_cache(maxsize=256)
 def buscar_coordenadas(municipio: str, provincia: str) -> tuple[float, float]:
     municipio = municipio.strip()
@@ -51,42 +87,46 @@ def buscar_coordenadas(municipio: str, provincia: str) -> tuple[float, float]:
     if not municipio or not provincia:
         raise ErrorMeteorologia("La parcela necesita municipio y provincia para consultar el tiempo.")
 
-    datos = _obtener_json(
-        URL_GEOCODING,
-        {
-            "name": municipio,
-            "count": 10,
-            "language": "es",
-            "format": "json",
-            "countryCode": "ES",
-        },
-    )
-    resultados = datos.get("results") or []
-    if not isinstance(resultados, list):
-        raise ErrorMeteorologia("No se pudo interpretar la ubicación del municipio.")
-
-    municipio_buscado = _normalizar(municipio)
-    provincia_buscada = _normalizar(provincia)
-    coincidencias = [
-        resultado
-        for resultado in resultados
-        if isinstance(resultado, dict)
-        and _normalizar(str(resultado.get("name", ""))) == municipio_buscado
-        and provincia_buscada
-        in {
-            _normalizar(str(resultado.get("admin1", ""))),
-            _normalizar(str(resultado.get("admin2", ""))),
-        }
-    ]
+    claves_provincia = _claves_provincia(provincia)
+    # Los nombres bilingües del INE («Agurain/Salvatierra») se buscan por cada parte
+    variantes = [parte.strip() for parte in municipio.split("/") if parte.strip()]
+    nombres = {_normalizar(variante) for variante in variantes}
+    coincidencias = []
+    for variante in variantes:
+        datos = _obtener_json(
+            URL_GEOCODING,
+            {
+                "name": variante,
+                "count": 10,
+                "language": "es",
+                "format": "json",
+                "countryCode": "ES",
+            },
+        )
+        resultados = datos.get("results") or []
+        if not isinstance(resultados, list):
+            raise ErrorMeteorologia("No se pudo interpretar la ubicación del municipio.")
+        coincidencias.extend(
+            resultado
+            for resultado in resultados
+            if isinstance(resultado, dict)
+            and claves_provincia
+            & (
+                _claves_provincia(str(resultado.get("admin1", "")))
+                | _claves_provincia(str(resultado.get("admin2", "")))
+            )
+        )
+        if any(_prioridad(resultado, nombres)[0] for resultado in coincidencias):
+            break
     if not coincidencias:
         raise ErrorMeteorologia(
             f"No se encontró «{municipio}, {provincia}». Comprueba el municipio y la provincia."
         )
 
-    coincidencias.sort(key=lambda resultado: resultado.get("population") or 0, reverse=True)
+    mejor = max(coincidencias, key=lambda resultado: _prioridad(resultado, nombres))
     try:
-        latitud = float(coincidencias[0]["latitude"])
-        longitud = float(coincidencias[0]["longitude"])
+        latitud = float(mejor["latitude"])
+        longitud = float(mejor["longitude"])
     except (KeyError, TypeError, ValueError) as error:
         raise ErrorMeteorologia("No se pudieron obtener las coordenadas del municipio.") from error
     if (
@@ -119,9 +159,28 @@ def _condicion(codigo: int) -> tuple[str, str]:
     return f"Condición meteorológica ({codigo})", "🌡️"
 
 
+def _coordenadas_con_respaldo(municipio: str, provincia: str) -> tuple[float, float, str]:
+    """Coordenadas del municipio o, si el servicio no lo conoce, de la capital de su provincia.
+
+    El texto devuelto explica la aproximación (vacío si son las del propio municipio).
+    """
+    try:
+        return (*buscar_coordenadas(municipio, provincia), "")
+    except ErrorMeteorologia as error:
+        capital = CAPITALES.get(provincia.strip(), provincia.strip())
+        if "No se encontró" not in str(error) or _normalizar(capital) == _normalizar(municipio):
+            raise
+        try:
+            latitud, longitud = buscar_coordenadas(capital, provincia)
+        except ErrorMeteorologia:
+            raise error from None
+        nombre_capital = capital.split("/")[0]
+        return latitud, longitud, f"Tiempo aproximado de {nombre_capital}: el servicio no tiene datos de {municipio}."
+
+
 def obtener_meteorologia_actual(municipio: str, provincia: str) -> dict[str, str]:
     """Devuelve condiciones actuales con valores listos para mostrar en el panel."""
-    latitud, longitud = buscar_coordenadas(municipio, provincia)
+    latitud, longitud, nota = _coordenadas_con_respaldo(municipio, provincia)
     datos = _obtener_json(
         URL_PRONOSTICO,
         {
@@ -161,4 +220,5 @@ def obtener_meteorologia_actual(municipio: str, provincia: str) -> dict[str, str
         "condicion": condicion,
         "icono": icono,
         "actualizado": hora,
+        "nota": nota,
     }
