@@ -85,17 +85,29 @@ def _mensaje_alerta(sensor: Sensor, valor: float, minimo: Optional[float], maxim
 
 
 def _alerta_si_hace_falta(s: Session, sensor: Sensor, sector: Sector, lectura: SensorData) -> Optional[Alert]:
-    """Crea una alerta si la lectura sale del rango, salvo que ya haya una igual sin leer."""
+    """Crea una alerta si la lectura sale del rango y resuelve las que ya no tienen motivo.
+
+    Si la medida vuelve a lo normal (p. ej. la tierra seca después de regar), el aviso de ese
+    sensor queda resuelto y sale de la lista aunque nadie lo haya abierto; si pasa de bajo a
+    alto, se resuelve el de bajo. Mientras un problema siga sin resolverse no se crea otro
+    aviso igual, aunque ya se haya visto: así no reaparece con cada lectura.
+    """
     minimo, maximo = limites_sensor(s, sensor, sector)
     estado = evaluar_estado(lectura.value, minimo, maximo)
-    if estado not in ("low", "high"):
+    tipo = {"low": "LOW", "high": "HIGH"}.get(estado)
+    abiertas = s.exec(
+        select(Alert).where(Alert.sensor_id == sensor.id, Alert.resolved == False)  # noqa: E712
+    ).all()
+    if estado in ("ok", "low", "high"):  # sin rango no se puede saber si se ha arreglado
+        for resuelta in (alerta for alerta in abiertas if alerta.type != tipo):
+            resuelta.resolved = True
+            resuelta.acknowledged = True
+            s.add(resuelta)
+    if tipo is None:
         return None
-    tipo = "LOW" if estado == "low" else "HIGH"
-    pendiente = s.exec(
-        select(Alert).where(Alert.sensor_id == sensor.id, Alert.type == tipo, Alert.acknowledged == False)  # noqa: E712
-    ).first()
-    if pendiente:  # no repetir el mismo aviso con cada lectura
-        return pendiente
+    sin_resolver = next((alerta for alerta in abiertas if alerta.type == tipo), None)
+    if sin_resolver:
+        return sin_resolver
     alerta = Alert(
         sensor_id=sensor.id,
         timestamp=lectura.timestamp,

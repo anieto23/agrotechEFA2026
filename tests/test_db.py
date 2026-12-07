@@ -17,7 +17,7 @@ from agrotechEFA2026.db.models import (
     Sensor,
     User,
 )
-from agrotechEFA2026.db.seguridad import hash_api_key, hash_password, verificar_password
+from agrotechEFA2026.db.seguridad import generar_api_key, hash_api_key, hash_password, verificar_password
 from agrotechEFA2026.db.session import crear_motor, crear_tablas, normalizar_url
 from scripts import gen_sample_data as simulador
 
@@ -44,6 +44,14 @@ def test_password_hash_y_verificacion():
     assert verificar_password("secreta", guardado)
     assert not verificar_password("otra", guardado)
     assert hash_password("secreta") != guardado  # cada hash lleva su propia sal
+
+
+def test_clave_de_aparato_nunca_empieza_por_guion(monkeypatch):
+    # Con «-» delante, `esp32_virtual.py --clave -abc` toma la clave por una opción
+    salidas = iter(["-empieza-mal", "_bien-hecha"])
+    monkeypatch.setattr("agrotechEFA2026.db.seguridad.secrets.token_urlsafe", lambda _n: next(salidas))
+
+    assert generar_api_key() == "_bien-hecha"
 
 
 def test_verificar_password_con_formato_roto():

@@ -19,8 +19,9 @@ from ..state.dashboard_state import (
 
 
 def tarjeta_notificacion(alerta: dict[str, rx.Var]) -> rx.Component:
+    # Al pulsarlo lleva al sector y el aviso sale de la lista (ver DashboardState.abrir_aviso)
     return rx.popover.close(
-        rx.link(
+        rx.el.button(
             rx.hstack(
                 rx.box(
                     rx.cond(
@@ -47,11 +48,15 @@ def tarjeta_notificacion(alerta: dict[str, rx.Var]) -> rx.Component:
                             alerta["message"],
                             color_scheme="red",
                             variant="soft",
+                            white_space="normal",
+                            text_align="left",
                         ),
                         rx.badge(
                             alerta["message"],
                             color_scheme="orange",
                             variant="soft",
+                            white_space="normal",
+                            text_align="left",
                         ),
                     ),
                     rx.text(
@@ -79,12 +84,17 @@ def tarjeta_notificacion(alerta: dict[str, rx.Var]) -> rx.Component:
                 width="100%",
                 spacing="2",
             ),
-            href=alerta["url"],
+            on_click=DashboardState.abrir_aviso(alerta["id"], alerta["url"]),
+            type="button",
+            aria_label="Ver el aviso de " + alerta["sector_name"] + ": " + alerta["message"],
             width="100%",
-            padding="2",
+            padding="8px",
             border_radius="14px",
+            border="0",
+            background="transparent",
             color=colors.TEXT,
-            style={"textDecoration": "none"},
+            text_align="left",
+            cursor="pointer",
             _hover={"background": colors.SURFACE_HOVER},
         )
     )

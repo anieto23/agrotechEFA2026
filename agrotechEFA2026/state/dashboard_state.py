@@ -1331,6 +1331,8 @@ def _cargar_datos_usuario(
             alerta_por_sector[alerta.sector_id] = (severidad, alerta.message)
         if severidad == "danger" or alerta.parcel_id not in alerta_por_parcela:
             alerta_por_parcela[alerta.parcel_id] = severidad
+        if alerta.seen:  # ya abierta: el sector sigue marcado, pero no sale en la lista
+            continue
         notificaciones.append(
             {
                 "id": str(alerta.id),
@@ -1466,6 +1468,24 @@ class DashboardState(rx.State):
             self._limpiar_datos_usuario()
             return rx.redirect("/login")
         await self._recargar_datos(auth._usuario_id)
+
+    @rx.event
+    async def abrir_aviso(self, alerta_id: str, url: str):
+        """Lleva al sector del aviso y lo quita de la lista (queda como visto).
+
+        Solo el agricultor lo marca: el técnico lo abre sin quitárselo al dueño.
+        """
+        auth = await self.get_state(AuthState)
+        if auth._usuario_id is None:
+            return rx.redirect("/login")
+        if auth._rol == "farmer":
+            try:
+                consultas.marcar_alerta_leida(auth._usuario_id, int(alerta_id))
+            except (ValueError, PermissionError, SQLAlchemyError):
+                logger.exception("No se pudo marcar el aviso %s como visto.", alerta_id)
+            else:
+                self.notificaciones = [n for n in self.notificaciones if n["id"] != alerta_id]
+        return rx.redirect(url)
 
     @rx.var
     def parcela_seleccionada(self) -> dict[str, str]:

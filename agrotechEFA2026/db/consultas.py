@@ -75,6 +75,7 @@ class AlertaConOrigen:
     parcel_name: str
     sector_id: int
     sector_name: str
+    seen: bool = False  # ya abierto: no sale en la lista, pero el sector sigue marcado
 
 
 @dataclass
@@ -660,12 +661,13 @@ def alertas_pendientes(usuario_id: int) -> list[Alert]:
 
 
 def _alertas_con_origen(s: Session, parcela_ids: list[int]) -> list[AlertaConOrigen]:
+    """Alertas sin resolver (problema que sigue ahí), vistas o no."""
     filas = s.exec(
         select(Alert, Sector, Parcel)
         .join(Sensor, Alert.sensor_id == Sensor.id)
         .join(Sector, Sensor.sector_id == Sector.id)
         .join(Parcel, Sector.parcel_id == Parcel.id)
-        .where(col(Sector.parcel_id).in_(parcela_ids), Alert.acknowledged == False)  # noqa: E712
+        .where(col(Sector.parcel_id).in_(parcela_ids), Alert.resolved == False)  # noqa: E712
         .order_by(col(Alert.timestamp).desc())
     ).all()
     return [
@@ -677,6 +679,7 @@ def _alertas_con_origen(s: Session, parcela_ids: list[int]) -> list[AlertaConOri
             parcel_name=parcela.name,
             sector_id=sector.id,
             sector_name=sector.name,
+            seen=alerta.acknowledged,
         )
         for alerta, sector, parcela in filas
         if alerta.id is not None and sector.id is not None and parcela.id is not None
@@ -684,10 +687,10 @@ def _alertas_con_origen(s: Session, parcela_ids: list[int]) -> list[AlertaConOri
 
 
 def alertas_pendientes_con_origen(usuario_id: int) -> list[AlertaConOrigen]:
-    """Alertas pendientes con los nombres y rutas de su parcela y sector."""
+    """Alertas sin ver con los nombres y rutas de su parcela y sector."""
     with sesion() as s:
         _usuario(s, usuario_id)
-        return _alertas_con_origen(s, _ids_parcelas_visibles(s, usuario_id))
+        return [a for a in _alertas_con_origen(s, _ids_parcelas_visibles(s, usuario_id)) if not a.seen]
 
 
 def datos_panel(usuario_id: int) -> DatosPanel:
@@ -709,6 +712,7 @@ def datos_panel(usuario_id: int) -> DatosPanel:
 
 
 def marcar_alerta_leida(usuario_id: int, alerta_id: int) -> None:
+    """La alerta sale de la lista de avisos; sigue sin resolver hasta que la medida se arregle."""
     with sesion() as s:
         alerta = s.get(Alert, alerta_id)
         if alerta is None:
