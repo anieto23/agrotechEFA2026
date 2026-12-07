@@ -3,6 +3,9 @@
 Registro de cómo ha ido creciendo el proyecto, como piden las bases del reto. Lo más reciente, arriba.
 **Cada PR añade aquí una línea** (fecha, quién, qué y número de PR). El detalle está en el historial de GitHub.
 
+## 8-dic-2026
+- **efapro (A, datos):** control a distancia y automatización: bajo cada medida del sector, botones para regar, calentar, ventilar, nebulizar, encender luces o sombrear según sea invernadero (todo menos el pH) o exterior (regar y sombrear); el sensor manual cumple las órdenes y la medida sube o baja poco a poco en el panel con una barra animada. Con la automatización del sector activa, cada aviso manda solo la orden que lo corrige y el aviso se guarda en el historial (migración 0008: `automation` en `sectors`; `sector_id`, `origin` y `started_at` en `actions`; API `GET /api/device/actions` y `PATCH /api/actions/{id}`). Dibujar los sectores por primera vez es más visual: guía de 3 pasos con iconos, leyenda de colores y los sectores nuevos como etiquetas.
+
 ## 7-dic-2026
 - **efapro (A, datos):** crear parcela por pasos y más visual (5 pasos con iconos: primero dos tarjetas Interior / Exterior, luego nombre y ubicación, superficie con tamaños rápidos, contorno y sectores); provincia y municipio se eligen de la lista oficial del INE (52 provincias, 8.132 municipios, `data/municipios.json`) y el tiempo busca mejor cada municipio (nombres bilingües y de provincia; si el servicio no lo conoce, usa la capital y lo avisa). Al dibujar sectores ya se pueden marcar puntos fuera de la parcela o encima de otro sector: se guarda solo la parte libre de dentro (librería nueva `shapely`).
 - **efapro (A, datos):** «Otro cultivo…» en el sector para escribir un cultivo que no está en la lista (sin datos de la FAO: los avisos usan los límites del agricultor) e «Historial» en la campana con todos los avisos, también los resueltos, con hora, parcela, sector y estado (migración 0007: `custom_crop` en `sectors` y `resolved_at` en `alerts`).
