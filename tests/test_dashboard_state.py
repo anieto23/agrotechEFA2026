@@ -23,6 +23,7 @@ from agrotechEFA2026.state.dashboard_state import (
     _punto_en_poligono,
     _punto_interior_poligono,
     _ubicar_etiqueta_sector,
+    _tamano_etiqueta,
     PUNTOS_CUADRICULA,
     ZOOM_MAXIMO,
     ZOOM_MINIMO,
@@ -518,6 +519,27 @@ def test_etiqueta_elige_un_punto_centrado_con_margen_en_parcela_concava():
     punto = (float(sector["label_x"]), float(sector["label_y"]))
     assert _punto_en_poligono(punto, parcela, incluir_borde=False)
     assert punto == pytest.approx((22.03, 30.44), abs=0.1)
+
+
+def test_sector_grande_lleva_etiqueta_completa():
+    sector = {}
+    _ubicar_etiqueta_sector(sector, [(7, 7), (93, 7), (93, 93), (7, 93)])
+    assert sector["label_size"] == "completa"
+
+
+def test_sector_pequeno_junto_a_diagonal_lleva_solo_icono():
+    # Triángulo estrecho pegado al borde, como el que queda al dibujar sobre una diagonal
+    sector = {}
+    _ubicar_etiqueta_sector(sector, [(7, 7), (21, 7), (21, 21)])
+    assert sector["label_size"] == "mini"
+
+
+@pytest.mark.parametrize(
+    ("margen", "tamano"),
+    [(20, "completa"), (12, "completa"), (8, "compacta"), (5, "compacta"), (4.9, "mini")],
+)
+def test_tamano_etiqueta_segun_el_hueco(margen, tamano):
+    assert _tamano_etiqueta(margen) == tamano
 
 
 def test_punto_etiqueta_de_sector_concavo_queda_dentro_del_contorno():
