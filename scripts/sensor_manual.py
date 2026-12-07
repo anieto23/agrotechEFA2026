@@ -42,7 +42,9 @@ def cargar_o_crear_clave(archivo: Path = ARCHIVO_CLAVE, nueva: bool = False) -> 
                 return clave
         except (ValueError, AttributeError):
             pass  # archivo estropeado: se crea una clave nueva
-    clave = secrets.token_urlsafe(24)  # 32 caracteres, imposible de adivinar
+    # 32 caracteres, imposible de adivinar; sin «-» al principio para poder pasarla con --clave
+    while (clave := secrets.token_urlsafe(24)).startswith("-"):
+        pass
     archivo.write_text(json.dumps({"clave": clave}), encoding="utf-8")
     return clave
 

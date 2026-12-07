@@ -26,7 +26,10 @@ def verificar_password(password: str, guardado: str) -> bool:
 
 
 def generar_api_key() -> str:
-    return secrets.token_urlsafe(24)
+    # Sin «-» al principio: en la terminal, `--clave -abc...` se confunde con una opción
+    while (clave := secrets.token_urlsafe(24)).startswith("-"):
+        pass
+    return clave
 
 
 def hash_api_key(clave: str) -> str:
