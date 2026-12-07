@@ -3,7 +3,8 @@
 La app crea la orden en `pending`; el aparato del sector la recoge con su clave
 (GET /api/device/actions), avisa de que empieza (`running`) y de que ha terminado
 (`done` o `failed`) con PATCH /api/actions/{id}. Mientras, sigue enviando lecturas: así se ve
-en el panel cómo sube o baja la medida.
+en el panel cómo sube o baja la medida. El agricultor puede cancelar una orden (`cancelled`):
+deja de salir en la lista del aparato y este la para.
 """
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -17,10 +18,26 @@ from .session import sesion
 
 DURACION_POR_DEFECTO_MIN = 10
 ACTIVAS = ("pending", "running")
-# Cambios de estado que puede pedir el aparato
+# Cambios de estado que puede pedir el aparato (una orden cancelada ya no se puede tocar)
 PASOS_PERMITIDOS = {
     "pending": ("running", "done", "failed"),
     "running": ("done", "failed"),
+}
+# Órdenes que se contradicen: no pueden estar esperando o en marcha a la vez en un sector
+CONTRARIAS = {
+    "heating": ("ventilation",),
+    "ventilation": ("heating", "misting"),
+    "misting": ("ventilation",),
+    "lighting": ("shading",),
+    "shading": ("lighting",),
+}
+NOMBRES = {
+    "irrigation": "Regar",
+    "heating": "Calentar",
+    "ventilation": "Ventilar",
+    "misting": "Nebulizar",
+    "lighting": "Encender luces",
+    "shading": "Sombrear",
 }
 
 
@@ -66,16 +83,44 @@ def orden_activa(s: Session, sector_id: int, tipo: str) -> Optional[Action]:
     ).first()
 
 
+def contraria_activa(s: Session, sector_id: int, tipo: str) -> Optional[Action]:
+    """Orden contraria a `tipo` (p. ej. ventilar si se quiere calentar) esperando o en marcha."""
+    contrarias = CONTRARIAS.get(tipo, ())
+    if not contrarias:
+        return None
+    return s.exec(
+        select(Action).where(
+            Action.sector_id == sector_id,
+            col(Action.type).in_(contrarias),
+            col(Action.status).in_(ACTIVAS),
+        )
+    ).first()
+
+
+def motivo_para_no_enviar(s: Session, sector_id: int, tipo: str) -> Optional[str]:
+    """Por qué no se puede mandar esta orden ahora en el sector, o None si se puede."""
+    if orden_activa(s, sector_id, tipo):
+        return "Ya hay una orden igual esperando o en marcha en este sector."
+    contraria = contraria_activa(s, sector_id, tipo)
+    if contraria is not None:
+        return (
+            f"No se puede «{NOMBRES.get(tipo, tipo)}» mientras hay una orden de "
+            f"«{NOMBRES.get(contraria.type, contraria.type)}». Cancélala primero."
+        )
+    return None
+
+
 def automatizar(s: Session, sensor: Sensor, sector: Sector, tipo_alerta: str) -> Optional[Action]:
     """Con la automatización activa, un aviso nuevo manda solo la orden que lo corrige.
 
-    No se manda otra igual si ya hay una esperando o en marcha en ese sector.
+    No se manda si ya hay una igual o una contraria esperando o en marcha en ese sector
+    (la automatización no lleva la contraria a lo que ha pedido el agricultor).
     """
     if not sector.automation:
         return None
     parcela = s.get(Parcel, sector.parcel_id)
     tipo = accion_correctora(parcela.kind, sensor.type, tipo_alerta)
-    if tipo is None or orden_activa(s, sector.id, tipo):
+    if tipo is None or motivo_para_no_enviar(s, sector.id, tipo):
         return None
     accion = Action(
         parcel_id=parcela.id,
@@ -105,13 +150,16 @@ def _de_este_aparato(sector: Sector):
     )
 
 
-def ordenes_pendientes(clave: str) -> list[OrdenAparato]:
-    """Órdenes que el aparato con esa clave tiene que hacer, de la más antigua a la más nueva."""
+def ordenes_activas(clave: str) -> list[OrdenAparato]:
+    """Órdenes esperando o en marcha del aparato con esa clave, de la más antigua a la más nueva.
+
+    El aparato empieza las `pending`; si una que tiene `running` ya no sale, es que se canceló.
+    """
     with sesion() as s:
         sector = _sector_por_clave(s, clave)
         acciones = s.exec(
             select(Action)
-            .where(_de_este_aparato(sector), Action.status == "pending")
+            .where(_de_este_aparato(sector), col(Action.status).in_(ACTIVAS))
             .order_by(Action.created_at)
         ).all()
         return [

@@ -14,7 +14,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from ..components import colors
 from ..db import consultas
-from ..db.acciones import ACTIVAS, DURACION_POR_DEFECTO_MIN, acciones_posibles
+from ..db.acciones import ACTIVAS, CONTRARIAS, DURACION_POR_DEFECTO_MIN, acciones_posibles
 from ..db.models import CORRECCIONES
 from ..services import municipios
 from ..services.meteorologia import ErrorMeteorologia, obtener_meteorologia_actual
@@ -1339,6 +1339,7 @@ ESTADOS_ORDEN = {
     "running": "En marcha",
     "done": "Hecha",
     "failed": "Ha fallado",
+    "cancelled": "Cancelada",
 }
 # Escala de la barra de cada medida (no son óptimos: solo para dibujar dónde está el valor)
 ESCALA_BARRA = {
@@ -1803,6 +1804,8 @@ class DashboardState(rx.State):
                     "doing": haciendo,
                     "icon": icono,
                     "active": "yes" if orden in activas else "no",
+                    # Bloqueado mientras haya una orden contraria (no se calienta y ventila a la vez)
+                    "blocked": "yes" if activas & set(CONTRARIAS.get(orden, ())) else "no",
                 })
         return controles
 
@@ -1863,6 +1866,22 @@ class DashboardState(rx.State):
         self.error_orden = ""
         await self._leer_ordenes(auth._usuario_id, self.sector_id_seleccionado)
         return DashboardState.vigilar_ordenes
+
+    @rx.event
+    async def cancelar_orden(self, accion_id: str):
+        auth = await self.get_state(AuthState)
+        if auth._usuario_id is None:
+            return rx.redirect("/login")
+        try:
+            await asyncio.to_thread(consultas.cancelar_accion, auth._usuario_id, int(accion_id))
+        except (ValueError, PermissionError) as error:
+            self.error_orden = str(error)
+        except SQLAlchemyError:
+            logger.exception("No se pudo cancelar la orden.")
+            self.error_orden = "No se pudo cancelar la orden. Comprueba la conexión e inténtalo de nuevo."
+        else:
+            self.error_orden = ""
+        await self._leer_ordenes(auth._usuario_id, self.sector_id_seleccionado)
 
     @rx.event
     async def cambiar_automatizacion(self, activa: bool):

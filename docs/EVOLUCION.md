@@ -4,6 +4,7 @@ Registro de cómo ha ido creciendo el proyecto, como piden las bases del reto. L
 **Cada PR añade aquí una línea** (fecha, quién, qué y número de PR). El detalle está en el historial de GitHub.
 
 ## 8-dic-2026
+- **efapro (A, datos):** las órdenes se pueden cancelar (botón «Cancelar» mientras esperan o están en marcha; el aparato la para) y no se mandan órdenes contrarias a la vez (calentar y ventilar, nebulizar y ventilar, luces y sombreo): el botón sale con candado. La automatización tampoco lleva la contraria a lo que ha pedido el agricultor.
 - **efapro (A, datos):** control a distancia y automatización: bajo cada medida del sector, botones para regar, calentar, ventilar, nebulizar, encender luces o sombrear según sea invernadero (todo menos el pH) o exterior (regar y sombrear); el sensor manual cumple las órdenes y la medida sube o baja poco a poco en el panel con una barra animada. Con la automatización del sector activa, cada aviso manda solo la orden que lo corrige y el aviso se guarda en el historial (migración 0008: `automation` en `sectors`; `sector_id`, `origin` y `started_at` en `actions`; API `GET /api/device/actions` y `PATCH /api/actions/{id}`). Dibujar los sectores por primera vez es más visual: guía de 3 pasos con iconos, leyenda de colores y los sectores nuevos como etiquetas.
 
 ## 7-dic-2026

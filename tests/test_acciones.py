@@ -80,6 +80,53 @@ def test_orden_con_sector_de_otra_parcela_no_vale(motor):
         c.crear_accion(AGRICULTOR, AGUACATES, "irrigation", 10, sector_id=_sector(motor, SUELO))
 
 
+@pytest.mark.parametrize(
+    ("primera", "contraria"),
+    [("heating", "ventilation"), ("ventilation", "heating"), ("misting", "ventilation"), ("lighting", "shading")],
+)
+def test_no_se_mandan_ordenes_contrarias_a_la_vez(motor, primera, contraria):
+    sector = _sector(motor, SUELO)
+    c.crear_accion(AGRICULTOR, INVERNADERO, primera, 10, sector_id=sector)
+
+    with pytest.raises(ValueError, match="Cancélala primero"):
+        c.crear_accion(AGRICULTOR, INVERNADERO, contraria, 10, sector_id=sector)
+    # Regar no choca con nada
+    assert c.crear_accion(AGRICULTOR, INVERNADERO, "irrigation", 10, sector_id=sector).status == "pending"
+
+
+def test_al_cancelar_se_puede_mandar_la_contraria(motor):
+    sector = _sector(motor, SUELO)
+    calentar = c.crear_accion(AGRICULTOR, INVERNADERO, "heating", 10, sector_id=sector)
+
+    cancelada = c.cancelar_accion(AGRICULTOR, calentar.id)
+
+    assert cancelada.status == "cancelled" and cancelada.done_at is not None
+    assert c.crear_accion(AGRICULTOR, INVERNADERO, "ventilation", 10, sector_id=sector).status == "pending"
+
+
+def test_solo_el_agricultor_cancela_y_solo_ordenes_sin_terminar(cliente, claves, motor):
+    orden = c.crear_accion(AGRICULTOR, INVERNADERO, "irrigation", 10, sector_id=_sector(motor, SUELO))
+
+    with pytest.raises(PermissionError):
+        c.cancelar_accion(TECNICO, orden.id)
+    cliente.patch(f"/api/actions/{orden.id}", json={"status": "done"}, headers={"X-API-Key": claves[str(SUELO)]})
+    with pytest.raises(ValueError, match="ya ha terminado"):
+        c.cancelar_accion(AGRICULTOR, orden.id)
+    with pytest.raises(ValueError, match="no existe"):
+        c.cancelar_accion(AGRICULTOR, 999)
+
+
+def test_orden_cancelada_desaparece_del_aparato_y_no_se_puede_terminar(cliente, claves, motor):
+    clave = {"X-API-Key": claves[str(SUELO)]}
+    orden = c.crear_accion(AGRICULTOR, INVERNADERO, "irrigation", 10, sector_id=_sector(motor, SUELO))
+    cliente.patch(f"/api/actions/{orden.id}", json={"status": "running"}, headers=clave)
+
+    c.cancelar_accion(AGRICULTOR, orden.id)
+
+    assert cliente.get("/api/device/actions", headers=clave).json() == []
+    assert cliente.patch(f"/api/actions/{orden.id}", json={"status": "done"}, headers=clave).status_code == 409
+
+
 def test_luces_solo_en_interior(claves):
     assert c.crear_accion(AGRICULTOR, INVERNADERO, "lighting").type == "lighting"
     with pytest.raises(ValueError):
@@ -124,6 +171,21 @@ def test_con_automatizacion_la_tierra_seca_manda_regar_una_vez(cliente, claves, 
         assert len(s.exec(select(Alert)).all()) == 1  # el aviso queda en el historial
 
 
+def test_automatizacion_no_lleva_la_contraria_al_agricultor(cliente, claves, motor):
+    sector = _sector(motor, TEMPERATURA)
+    with Session(motor) as s:
+        sensor = s.get(Sensor, TEMPERATURA)
+        sensor.threshold_high = 30.0
+        s.add(sensor)
+        s.commit()
+    c.cambiar_automatizacion(AGRICULTOR, sector, True)
+    c.crear_accion(AGRICULTOR, INVERNADERO, "heating", 10, sector_id=sector)
+
+    _enviar(cliente, claves, TEMPERATURA, 35.0)  # hace calor, pero el agricultor está calentando
+
+    assert [a.type for a in _acciones(motor)] == ["heating"]
+
+
 def test_automatizacion_no_hace_nada_con_la_tierra_encharcada(cliente, claves, motor):
     with Session(motor) as s:
         sensor = s.get(Sensor, SUELO)
@@ -147,7 +209,8 @@ def test_aparato_recoge_sus_ordenes_y_avisa_al_empezar_y_terminar(cliente, clave
     assert pendientes == [{"id": orden.id, "type": "irrigation", "duration_min": 10, "status": "pending"}]
 
     assert cliente.patch(f"/api/actions/{orden.id}", json={"status": "running"}, headers=clave).status_code == 200
-    assert cliente.get("/api/device/actions", headers=clave).json() == []  # ya no está pendiente
+    # Sigue en la lista, ya en marcha: así el aparato sabe que no la han cancelado
+    assert [o["status"] for o in cliente.get("/api/device/actions", headers=clave).json()] == ["running"]
     assert cliente.patch(f"/api/actions/{orden.id}", json={"status": "done"}, headers=clave).json()["status"] == "done"
 
     [guardada] = _acciones(motor)

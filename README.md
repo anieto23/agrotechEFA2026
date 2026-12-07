@@ -147,7 +147,9 @@ El botón crea una orden «Esperando al aparato». El sensor manual hace tambié
 riego, calefacción, luces...: cada 2 s pide sus órdenes, avisa de que empieza y envía medidas que
 suben o bajan poco a poco (cada minuto de orden dura 1 s; los efectos son de demostración, no
 datos agronómicos). En el panel se ve la barra de la medida moverse con «Subiendo» o «Bajando», y
-la orden pasa a «En marcha» y a «Hecha».
+la orden pasa a «En marcha» y a «Hecha». Una orden que espera o está en marcha se puede
+**cancelar** (si el aparato no responde, por ejemplo), y el aparato la para. Las órdenes
+contrarias no van a la vez: mientras se calienta, «Ventilar» sale con candado.
 
 Con **Automatización** activada en el sector, cada aviso nuevo manda solo la orden que lo
 corrige (p. ej. tierra seca → regar), marcada como «Automática». El aviso se guarda igual en el

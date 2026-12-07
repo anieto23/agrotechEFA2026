@@ -831,11 +831,29 @@ def crear_accion(
             sector = s.get(Sector, sector_id)
             if sector is None or sector.parcel_id != parcela.id:
                 raise ValueError("El sector no es de esta parcela.")
-            if acciones.orden_activa(s, sector_id, tipo):
-                raise ValueError("Ya hay una orden igual esperando o en marcha en este sector.")
+            motivo = acciones.motivo_para_no_enviar(s, sector_id, tipo)
+            if motivo:
+                raise ValueError(motivo)
         accion = Action(
             parcel_id=parcela.id, sector_id=sector_id, user_id=usuario_id, type=tipo, duration_min=duracion_min
         )
+        s.add(accion)
+        s.commit()
+        s.refresh(accion)
+        return accion
+
+
+def cancelar_accion(usuario_id: int, accion_id: int) -> Action:
+    """El agricultor cancela una orden que espera o está en marcha (p. ej. si el aparato no responde)."""
+    with sesion() as s:
+        accion = s.get(Action, accion_id)
+        if accion is None:
+            raise ValueError("La orden no existe.")
+        _parcela_editable(s, usuario_id, accion.parcel_id)
+        if accion.status not in acciones.ACTIVAS:
+            raise ValueError("Esta orden ya ha terminado.")
+        accion.status = "cancelled"
+        accion.done_at = datetime.now(timezone.utc)
         s.add(accion)
         s.commit()
         s.refresh(accion)

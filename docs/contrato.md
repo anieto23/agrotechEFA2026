@@ -55,7 +55,7 @@ retiene): el sensor se calibra así (`docs/hardware.md`).
 
 **alerts**: `sensor_id` (FK sensors) · `timestamp` · `type` (`LOW` | `HIGH`) · `message` (str) · `acknowledged` (bool: visto, sale de la lista de avisos) · `resolved` (bool: la medida volvió a lo normal; mientras sea `false` no se crea otra alerta igual de ese sensor) · `resolved_at` (datetime, opcional: cuándo se resolvió).
 
-**actions** (órdenes desde la app): `parcel_id` (FK parcels) · `sector_id` (FK sectors, opcional: vacío = para toda la parcela) · `user_id` (FK users) · `type` (ver abajo) · `duration_min` (int, opcional; 10 por defecto) · `status` (`pending` | `running` | `done` | `failed`) · `origin` (`manual` botón | `auto` automatización) · `created_at` · `started_at`, `done_at` (opcionales). No se crea otra orden igual en un sector mientras haya una `pending` o `running`.
+**actions** (órdenes desde la app): `parcel_id` (FK parcels) · `sector_id` (FK sectors, opcional: vacío = para toda la parcela) · `user_id` (FK users) · `type` (ver abajo) · `duration_min` (int, opcional; 10 por defecto) · `status` (`pending` | `running` | `done` | `failed` | `cancelled`) · `origin` (`manual` botón | `auto` automatización) · `created_at` · `started_at`, `done_at` (opcionales). No se crea otra orden igual en un sector mientras haya una `pending` o `running`, ni una contraria (calentar ↔ ventilar, nebulizar ↔ ventilar, luces ↔ sombreo: `CONTRARIAS` en `db/acciones.py`). El agricultor puede cancelar una orden `pending` o `running`.
 
 ### Acciones permitidas según el tipo de parcela
 | `type` | `indoor` | `outdoor` | Corrige |
@@ -84,8 +84,8 @@ Auth: `Authorization: Bearer <token>` salvo donde se indica.
 | `GET /dashboard` | farmer, technician | Última lectura por sensor, estado frente al óptimo y alertas sin leer |
 | `GET /crops` | farmer, technician | Cultivos con sus rangos óptimos |
 | `POST /parcels/{id}/actions` | farmer | `{type, duration_min}` → acción en `pending` |
-| `GET /device/actions` | aparato o simulador (`X-API-Key`) | Órdenes `pending` de su sector y de toda la parcela: `[{id, type, duration_min, status}]`, de la más antigua a la más nueva |
-| `PATCH /actions/{id}` | aparato o simulador (`X-API-Key`) | `{status: "running" \| "done" \| "failed"}`: empieza o termina la orden. `401` si es de otro sector, `409` si el paso no vale (p. ej. de `done` a `running`) |
+| `GET /device/actions` | aparato o simulador (`X-API-Key`) | Órdenes `pending` y `running` de su sector y de toda la parcela: `[{id, type, duration_min, status}]`, de la más antigua a la más nueva. El aparato empieza las `pending`; si una que está cumpliendo ya no sale, se canceló y la para |
+| `PATCH /actions/{id}` | aparato o simulador (`X-API-Key`) | `{status: "running" \| "done" \| "failed"}`: empieza o termina la orden. `401` si es de otro sector, `409` si el paso no vale (p. ej. de `done` a `running`, o si estaba cancelada) |
 | `WS /ws/parcels/{id}` | opcional | Lecturas en tiempo real |
 
 **Errores:** `401` sin token o clave incorrecta · `403` rol sin permiso o parcela ajena · `404` no existe · `422` datos no válidos (tipo, rango, fecha, acción no permitida). El cuerpo siempre es `{"detail": "<motivo en español>"}`.
@@ -140,6 +140,7 @@ datos_panel(usuario_id: int) -> DatosPanel   # parcelas, sectores, lecturas, ale
 marcar_alerta_leida(usuario_id: int, alerta_id: int) -> None
 crear_accion(usuario_id: int, parcela_id: int, tipo: str, duracion_min: int | None = None, sector_id: int | None = None) -> Action
 acciones_sector(usuario_id: int, sector_id: int, limite: int = 8) -> list[Action]   # últimas órdenes, la más nueva primero
+cancelar_accion(usuario_id: int, accion_id: int) -> Action   # solo farmer y solo si está pending o running
 cambiar_automatizacion(usuario_id: int, sector_id: int, activa: bool) -> Sector
 
 # db/acciones.py (lo usa la API del aparato)
