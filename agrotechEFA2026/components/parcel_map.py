@@ -4,6 +4,70 @@ from . import colors
 from ..state.dashboard_state import DashboardState
 
 
+def icono_aviso(sector: dict[str, rx.Var], tamano: int) -> rx.Component:
+    """Icono del aviso del sector (vacío si no tiene); la forma cambia, no solo el color."""
+    return rx.cond(
+        sector["alert_severity"] == "danger",
+        rx.icon(tag="octagon-alert", size=tamano, color="#FF8A73"),
+        rx.cond(
+            sector["alert_severity"] == "warning",
+            rx.icon(tag="triangle-alert", size=tamano, color=colors.ACCENT_GOLD),
+            rx.fragment(),
+        ),
+    )
+
+
+def etiqueta_completa(sector: dict[str, rx.Var]) -> rx.Component:
+    return rx.vstack(
+        rx.text(sector["name"], size="2", weight="bold"),
+        rx.text(sector["crop_icon"], size="5"),
+        rx.text(sector["crop"], size="1"),
+        rx.cond(
+            sector["alert_severity"] == "warning",
+            rx.badge(
+                rx.icon(tag="triangle-alert", size=14),
+                rx.text("Aviso activo", size="1"),
+                color_scheme="orange",
+            ),
+            rx.cond(
+                sector["alert_severity"] == "danger",
+                rx.badge(
+                    rx.icon(tag="octagon-alert", size=14),
+                    rx.text("Alerta activa", size="1"),
+                    color_scheme="red",
+                ),
+                rx.fragment(),
+            ),
+        ),
+        spacing="1",
+        align="center",
+        text_align="center",
+    )
+
+
+def etiqueta_compacta(sector: dict[str, rx.Var]) -> rx.Component:
+    return rx.vstack(
+        rx.hstack(
+            rx.text(sector["crop_icon"], size="3"),
+            icono_aviso(sector, 14),
+            spacing="1",
+            align="center",
+        ),
+        rx.text(sector["name"], size="1", weight="bold", white_space="nowrap"),
+        spacing="0",
+        align="center",
+    )
+
+
+def etiqueta_mini(sector: dict[str, rx.Var]) -> rx.Component:
+    """Solo un icono: el aviso si lo hay, si no el del cultivo. El nombre sale al abrirlo."""
+    return rx.cond(
+        sector["alert_severity"] != "",
+        icono_aviso(sector, 14),
+        rx.text(sector["crop_icon"], size="1", line_height="1"),
+    )
+
+
 def sector_cell(sector: dict[str, rx.Var]) -> rx.Component:
     """Sector rectangular o poligonal, ubicado en porcentajes del plano."""
 
@@ -60,30 +124,15 @@ def sector_cell(sector: dict[str, rx.Var]) -> rx.Component:
             width="100%",
             height="100%",
         ),
-        rx.vstack(
-            rx.text(sector["name"], size="2", weight="bold"),
-            rx.text(sector["crop_icon"], size="5"),
-            rx.text(sector["crop"], size="1"),
-            rx.cond(
-                sector["alert_severity"] == "warning",
-                rx.badge(
-                    rx.icon(tag="triangle-alert", size=14),
-                    rx.text("Aviso activo", size="1"),
-                    color_scheme="orange",
-                ),
-                rx.cond(
-                    sector["alert_severity"] == "danger",
-                    rx.badge(
-                        rx.icon(tag="octagon-alert", size=14),
-                        rx.text("Alerta activa", size="1"),
-                        color_scheme="red",
-                    ),
-                    rx.fragment(),
-                ),
+        rx.box(
+            # El tamaño depende del hueco del sector: en uno pequeño (junto a una
+            # diagonal) la etiqueta completa se saldría, así que se resume
+            rx.match(
+                sector["label_size"],
+                ("mini", etiqueta_mini(sector)),
+                ("compacta", etiqueta_compacta(sector)),
+                etiqueta_completa(sector),
             ),
-            spacing="1",
-            align="center",
-            justify="center",
             position="absolute",
             top=sector["label_y"] + "%",
             left=sector["label_x"] + "%",

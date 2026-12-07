@@ -1,6 +1,7 @@
 import reflex as rx
 
 from ..components import colors
+from ..components.cuenta import boton_cuenta, dialogo_cuenta
 from ..components.estilo import tarjeta, titulo_seccion
 from ..components.parcel_map import contorno_parcela_svg, parcela_map
 from ..components.sensor_card import sensor_card
@@ -211,17 +212,10 @@ def cabecera() -> rx.Component:
         rx.box(
             rx.hstack(
                 campana_notificaciones(),
-                rx.button(
-                    rx.icon(tag="log-out", size=18),
-                    on_click=AuthState.cerrar_sesion,
-                    aria_label="Cerrar sesión",
-                    title="Cerrar sesión",
-                    color_scheme="gray",
-                    variant="soft",
-                    size="2",
-                ),
+                boton_cuenta(),
+                dialogo_cuenta(),
                 align="center",
-                spacing="1",
+                spacing="2",
             ),
             position="absolute",
             top="12px",
@@ -1233,7 +1227,9 @@ def sector_dibujado(sector: dict[str, rx.Var]) -> rx.Component:
             left=sector["label_x"] + "%",
             transform="translate(-50%, -50%)",
             text_align="center",
-            font_size="12px",
+            # En un sector pequeño el nombre se encoge para no salirse (ver _tamano_etiqueta)
+            font_size=rx.match(sector["label_size"], ("mini", "9px"), ("compacta", "11px"), "12px"),
+            white_space="nowrap",
             font_weight="bold",
             color=colors.TEXT,
         ),

@@ -9,7 +9,7 @@ el resto del código en español.
 from datetime import datetime, timezone
 from typing import Optional
 
-from sqlalchemy import JSON, Index, UniqueConstraint
+from sqlalchemy import JSON, Column, Index, Text, UniqueConstraint
 from sqlmodel import Field, Relationship, SQLModel
 
 # Tipo de medida -> (unidad, mínimo válido, máximo válido). Mismos valores que el simulador.
@@ -46,6 +46,10 @@ class User(SQLModel, table=True):
     password_hash: str
     role: str = "farmer"
     created_at: datetime = Field(default_factory=ahora_utc)
+    # Nombre que se ve en la web (el usuario para entrar no cambia). Vacío: se usa username
+    display_name: Optional[str] = None
+    # Foto de perfil como «data URL» (data:image/...;base64,...), máx. ~300 KB; vacío: iniciales
+    photo: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
 
 
 class Parcel(SQLModel, table=True):

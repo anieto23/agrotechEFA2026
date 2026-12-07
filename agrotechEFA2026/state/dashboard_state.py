@@ -349,6 +349,31 @@ def _punto_en_poligono(
     return dentro
 
 
+def _distancia_al_borde(
+    punto: tuple[float, float],
+    poligono: list[tuple[float, float]],
+) -> float:
+    """Distancia del punto al lado más cercano del polígono (en % del plano)."""
+    distancias = []
+    for inicio, fin in zip(poligono, poligono[1:] + poligono[:1]):
+        dx = fin[0] - inicio[0]
+        dy = fin[1] - inicio[1]
+        longitud_cuadrada = dx * dx + dy * dy
+        if longitud_cuadrada == 0:
+            distancias.append(math.dist(punto, inicio))
+            continue
+        proporcion = (
+            (punto[0] - inicio[0]) * dx + (punto[1] - inicio[1]) * dy
+        ) / longitud_cuadrada
+        proporcion = min(1.0, max(0.0, proporcion))
+        proyeccion = (
+            inicio[0] + proporcion * dx,
+            inicio[1] + proporcion * dy,
+        )
+        distancias.append(math.dist(punto, proyeccion))
+    return min(distancias)
+
+
 def _punto_interior_poligono(
     poligono: list[tuple[float, float]],
 ) -> tuple[float, float]:
@@ -372,23 +397,6 @@ def _punto_interior_poligono(
         / (3 * area_doble),
     )
 
-    def distancia_borde(punto: tuple[float, float]) -> float:
-        distancias = []
-        for inicio, fin in lados:
-            dx = fin[0] - inicio[0]
-            dy = fin[1] - inicio[1]
-            longitud_cuadrada = dx * dx + dy * dy
-            proporcion = (
-                (punto[0] - inicio[0]) * dx + (punto[1] - inicio[1]) * dy
-            ) / longitud_cuadrada
-            proporcion = min(1.0, max(0.0, proporcion))
-            proyeccion = (
-                inicio[0] + proporcion * dx,
-                inicio[1] + proporcion * dy,
-            )
-            distancias.append(math.dist(punto, proyeccion))
-        return min(distancias)
-
     mejor_punto = None
     mejor_margen = -1.0
     mejor_distancia_centro = math.inf
@@ -397,7 +405,7 @@ def _punto_interior_poligono(
             punto = (float(x), float(y))
             if not _punto_en_poligono(punto, poligono, incluir_borde=False):
                 continue
-            margen = distancia_borde(punto)
+            margen = _distancia_al_borde(punto, poligono)
             distancia_centro = math.dist(punto, centro)
             if margen > mejor_margen + 1e-6 or (
                 abs(margen - mejor_margen) <= 1e-6
@@ -418,7 +426,7 @@ def _punto_interior_poligono(
                 punto = (x, y)
                 if not _punto_en_poligono(punto, poligono, incluir_borde=False):
                     continue
-                margen = distancia_borde(punto)
+                margen = _distancia_al_borde(punto, poligono)
                 distancia_centro = math.dist(punto, centro)
                 if margen > mejor_margen + 1e-6 or (
                     abs(margen - mejor_margen) <= 1e-6
@@ -439,6 +447,22 @@ def _ubicar_etiqueta_sector(
     x, y = _punto_interior_poligono(vertices)
     sector["label_x"] = f"{x:.2f}"
     sector["label_y"] = f"{y:.2f}"
+    sector["label_size"] = _tamano_etiqueta(_distancia_al_borde((x, y), vertices))
+
+
+# Hueco mínimo (distancia al borde, en % del plano) para cada tamaño de etiqueta.
+# Con menos hueco, la etiqueta completa se saldría del sector (p. ej. junto a una diagonal).
+MARGEN_ETIQUETA_COMPLETA = 12.0
+MARGEN_ETIQUETA_COMPACTA = 5.0
+
+
+def _tamano_etiqueta(margen: float) -> str:
+    """«completa» (nombre, icono, cultivo y aviso), «compacta» (icono y nombre) o «mini» (solo icono)."""
+    if margen >= MARGEN_ETIQUETA_COMPLETA:
+        return "completa"
+    if margen >= MARGEN_ETIQUETA_COMPACTA:
+        return "compacta"
+    return "mini"
 
 
 def _segmento_dentro_poligono(
@@ -865,6 +889,7 @@ def _crear_sector(
         "stroke_points": "0,0 100,0 100,100 0,100",
         "label_x": "50",
         "label_y": "50",
+        "label_size": "completa",
         "alert_severity": severidad_alerta,
         "alert_message": "",
     }
