@@ -57,6 +57,14 @@ con las del ordenador.
 
 Windows (PowerShell):
 
+Para poder ejecutar el script Activate.ps1 es necesario cambiar ExecutionPolicy para la sesión actual:
+
+```powershell
+Set-ExecutionPolicy -ExecutionPolicy Bypass -Scope Process
+```
+
+Creación del entorno virtual:
+
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
