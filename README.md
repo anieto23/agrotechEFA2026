@@ -132,7 +132,7 @@ python scripts/sensor_manual.py
 ```
 
 1. Pulsa **Copiar clave**.
-2. En la web, abre un sector → **Conectar aparato** → pega la clave → **Conectar**.
+2. En la web, abre un sector → **Conectar sensor** → pega la clave → **Conectar**.
 3. En el sensor manual pulsa **Comprobar**, elige una medida, escribe un valor y **Enviar**.
    El valor aparece en el sector; si sale de los límites, llega un aviso a la campana.
 4. Pulsa un botón bajo una medida (por ejemplo **Regar**): el sensor manual recoge la orden y la
@@ -224,12 +224,14 @@ regar), y entonces el aviso se resuelve solo. Mientras el problema siga, no se r
 | pH | — | — |
 
 La tierra encharcada no se puede corregir: solo se deja de regar y se espera. El botón crea una
-orden «Esperando al aparato»; el aparato del sector la recoge, avisa de que empieza y envía medidas
+orden «Esperando al sensor»; el sensor del sector la recoge, avisa de que empieza y envía medidas
 que suben o bajan poco a poco (en el sensor manual, cada minuto de orden dura 1 s y los efectos son
 de demostración, no datos agronómicos). En el panel la barra de la medida se mueve con «Subiendo» o
 «Bajando», y la orden pasa a «En marcha» y a «Hecha». Una orden que espera o está en marcha se
-puede **cancelar**, y el aparato la para. Las órdenes contrarias no van a la vez: mientras se
-calienta, «Ventilar» sale con candado.
+puede **cancelar**, y el sensor la para; si nadie la recoge en 2 minutos, pasa sola a «Sin
+respuesta». Las órdenes contrarias no van a la vez: mientras se calienta, «Ventilar» sale con
+candado. El sector indica si su sensor está **conectado** (ha hablado con la app en el último
+minuto y medio); sin sensor conectado no se envían órdenes, porque nadie las cumpliría.
 
 **Automatización.** Activada en un sector, cada aviso nuevo manda solo la orden que lo corrige
 (p. ej. tierra seca → regar), marcada como «Automática». El aviso se guarda igual en el historial.
