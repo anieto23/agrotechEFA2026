@@ -2,7 +2,7 @@
 
 Sirve para la demo y para probar alertas sin hardware:
 1. Al abrirlo genera su clave (se guarda en `sensor_manual.json`, que no se sube a git).
-2. En Agrotech, en el sector, «Conectar aparato» y se pega esa clave.
+2. En Agrotech, en el sector, «Conectar sensor» y se pega esa clave.
 3. «Comprobar» pregunta a Agrotech qué sensores tiene ese sector (GET /api/device).
 4. Se elige la medida, se escribe el valor y «Enviar» lo manda como un sensor real
    (POST /api/sensors/{sensor_id}/data con sensor_id, timestamp, type, value y unit).
@@ -124,7 +124,7 @@ def pedir_aparato(url: str, clave: str) -> dict:
     except OSError:
         raise ValueError(f"No se puede conectar con Agrotech en {url}. ¿Está la app en marcha?") from None
     if estado == 401:
-        raise ValueError("Agrotech no conoce esta clave: pégala en el sector, en «Conectar aparato».")
+        raise ValueError("Agrotech no conoce esta clave: pégala en el sector, en «Conectar sensor».")
     if estado != 200:
         raise ValueError(datos.get("detail", f"Agrotech respondió con el error {estado}."))
     return datos
@@ -207,12 +207,12 @@ def abrir_ventana(url: str, clave: str) -> None:
     # Clave: se puede seleccionar y copiar, pero no cambiar a mano
     clave_var = tk.StringVar(value=clave)
     caja_clave = ttk.Entry(marco, textvariable=clave_var, state="readonly")
-    fila(0, "Clave del aparato", caja_clave)
+    fila(0, "Clave del sensor", caja_clave)
 
     def copiar() -> None:
         raiz.clipboard_clear()
         raiz.clipboard_append(clave)
-        estado_var.set("Clave copiada. Pégala en Agrotech: sector → «Conectar aparato».")
+        estado_var.set("Clave copiada. Pégala en Agrotech: sector → «Conectar sensor».")
 
     ttk.Button(marco, text="Copiar clave", command=copiar).grid(row=1, column=1, sticky="w")
 

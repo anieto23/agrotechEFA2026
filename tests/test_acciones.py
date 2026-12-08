@@ -1,12 +1,15 @@
 """Órdenes a distancia (regar, ventilar...) y automatización de los sectores."""
+from datetime import datetime, timedelta, timezone
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
 from agrotechEFA2026.api import api
 from agrotechEFA2026.db import consultas as c
+from agrotechEFA2026.db import acciones as a
 from agrotechEFA2026.db.acciones import accion_correctora, acciones_posibles
-from agrotechEFA2026.db.models import Action, Alert, Sensor
+from agrotechEFA2026.db.models import Action, Alert, Sector, Sensor
 
 AGRICULTOR, TECNICO = 1, 2  # ids que crea el seed
 INVERNADERO, AGUACATES = 1, 2  # parcelas del seed
@@ -16,6 +19,29 @@ SUELO, TEMPERATURA = 3, 1  # sensores del sector del invernadero (suelo: umbral 
 @pytest.fixture
 def cliente():
     return TestClient(api)
+
+
+def _ver_sensor(motor, sector_id: int, hace_segundos: float | None = 0) -> None:
+    """Apunta cuándo habló por última vez el sensor del sector (None: nunca)."""
+    with Session(motor) as s:
+        sector = s.get(Sector, sector_id)
+        sector.device_seen_at = (
+            None if hace_segundos is None else datetime.now(timezone.utc) - timedelta(seconds=hace_segundos)
+        )
+        s.add(sector)
+        s.commit()
+
+
+@pytest.fixture(autouse=True)
+def sensores_conectados(request):
+    """En casi todos los tests el sensor de cada sector acaba de hablar con la app."""
+    if "motor" not in request.fixturenames and "claves" not in request.fixturenames:
+        return
+    motor = request.getfixturevalue("motor")
+    with Session(motor) as s:
+        ids = s.exec(select(Sector.id)).all()
+    for sector_id in ids:
+        _ver_sensor(motor, sector_id)
 
 
 def _sector(motor, sensor_id: int) -> int:
@@ -125,6 +151,60 @@ def test_orden_cancelada_desaparece_del_aparato_y_no_se_puede_terminar(cliente, 
 
     assert cliente.get("/api/device/actions", headers=clave).json() == []
     assert cliente.patch(f"/api/actions/{orden.id}", json={"status": "done"}, headers=clave).status_code == 409
+
+
+def test_sin_sensor_conectado_no_se_mandan_ordenes(motor):
+    sector = _sector(motor, SUELO)
+    _ver_sensor(motor, sector, hace_segundos=None)
+    with pytest.raises(ValueError, match="no está conectado"):
+        c.crear_accion(AGRICULTOR, INVERNADERO, "misting", 10, sector_id=sector)
+
+    _ver_sensor(motor, sector, hace_segundos=a.SEGUNDOS_CONECTADO + 5)  # habló hace demasiado
+    with pytest.raises(ValueError, match="no está conectado"):
+        c.crear_accion(AGRICULTOR, INVERNADERO, "misting", 10, sector_id=sector)
+
+    _ver_sensor(motor, sector, hace_segundos=5)
+    assert c.crear_accion(AGRICULTOR, INVERNADERO, "misting", 10, sector_id=sector).status == "pending"
+
+
+def test_aparato_que_pregunta_queda_conectado(cliente, claves, motor):
+    sector = _sector(motor, SUELO)
+    _ver_sensor(motor, sector, hace_segundos=None)
+
+    cliente.get("/api/device/actions", headers={"X-API-Key": claves[str(SUELO)]})
+
+    with Session(motor) as s:
+        assert a.sensor_conectado(s.get(Sector, sector))
+
+
+def test_orden_que_nadie_recoge_caduca_y_deja_mandar_otra(motor):
+    sector = _sector(motor, SUELO)
+    orden = c.crear_accion(AGRICULTOR, INVERNADERO, "misting", 10, sector_id=sector)
+    with Session(motor) as s:
+        guardada = s.get(Action, orden.id)
+        guardada.created_at = datetime.now(timezone.utc) - timedelta(minutes=a.MINUTOS_CADUCA_PENDIENTE + 1)
+        s.add(guardada)
+        s.commit()
+
+    [vista] = c.acciones_sector(AGRICULTOR, sector)
+
+    assert vista.status == "expired" and vista.done_at is not None
+    assert c.crear_accion(AGRICULTOR, INVERNADERO, "misting", 10, sector_id=sector).status == "pending"
+
+
+def test_orden_en_marcha_caduca_si_pasa_su_duracion_y_el_margen(motor):
+    sector = _sector(motor, SUELO)
+    orden = c.crear_accion(AGRICULTOR, INVERNADERO, "irrigation", 10, sector_id=sector)
+    ahora = datetime.now(timezone.utc)
+    with Session(motor) as s:
+        guardada = s.get(Action, orden.id)
+        guardada.status, guardada.started_at = "running", ahora
+        s.add(guardada)
+        s.commit()
+        a.caducar_ordenes(s, sector, ahora + timedelta(minutes=10 + a.MINUTOS_MARGEN_EN_MARCHA - 1))
+        assert s.get(Action, orden.id).status == "running"  # aún le da tiempo
+        a.caducar_ordenes(s, sector, ahora + timedelta(minutes=10 + a.MINUTOS_MARGEN_EN_MARCHA + 1))
+        assert s.get(Action, orden.id).status == "expired"
 
 
 def test_luces_solo_en_interior(claves):

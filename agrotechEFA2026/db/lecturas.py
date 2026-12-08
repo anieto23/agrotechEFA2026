@@ -9,7 +9,7 @@ from typing import Optional
 
 from sqlmodel import Session, select
 
-from .acciones import automatizar
+from .acciones import automatizar, marcar_contacto
 from .consultas import evaluar_estado, limites_sensor
 from .models import TIPOS_MEDIDA, Alert, Parcel, Sector, Sensor, SensorData
 from .seguridad import hash_api_key
@@ -69,6 +69,8 @@ def aparato_por_clave(clave: str) -> Aparato:
         sector = s.exec(select(Sector).where(Sector.api_key_hash == hash_api_key(clave))).first()
         if sector is None or not sector.active:
             raise ClaveIncorrecta("Esta clave no está conectada a ningún sector de Agrotech.")
+        marcar_contacto(s, sector)
+        s.commit()
         parcela = s.get(Parcel, sector.parcel_id)
         sensores = s.exec(
             select(Sensor).where(Sensor.sector_id == sector.id, Sensor.active == True).order_by(Sensor.id)  # noqa: E712
@@ -150,6 +152,7 @@ def guardar_lectura(
             raise NoEncontrado("El sensor no existe o está desactivado.")
         if not clave or hash_api_key(clave) != sector.api_key_hash:
             raise ClaveIncorrecta("Clave del aparato incorrecta.")
+        marcar_contacto(s, sector)
 
         if tipo is not None and tipo != sensor.type:
             raise ValueError(f"Este sensor mide {sensor.type}, no {tipo}.")

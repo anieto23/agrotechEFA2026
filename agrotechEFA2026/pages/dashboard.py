@@ -2075,6 +2075,7 @@ def fila_orden(orden: dict[str, rx.Var]) -> rx.Component:
                 ("running", rx.icon(tag="loader", size=12, class_name="ag-girando")),
                 ("done", rx.icon(tag="circle-check", size=12)),
                 ("cancelled", rx.icon(tag="ban", size=12)),
+                ("expired", rx.icon(tag="timer-off", size=12)),
                 rx.icon(tag="circle-x", size=12),
             ),
             orden["status_text"],
@@ -2084,6 +2085,7 @@ def fila_orden(orden: dict[str, rx.Var]) -> rx.Component:
                 ("running", "blue"),
                 ("done", "green"),
                 ("cancelled", "gray"),
+                ("expired", "orange"),
                 "red",
             ),
         ),
@@ -2118,11 +2120,31 @@ def regla_automatizacion(regla: dict[str, rx.Var]) -> rx.Component:
     )
 
 
+def estado_sensor() -> rx.Component:
+    """Si el sensor del sector está hablando con la app; sin él, las órdenes no se pueden cumplir."""
+    return rx.cond(
+        DashboardState.sensor_conectado_sector,
+        rx.badge(rx.icon(tag="wifi", size=14), "Sensor conectado", color_scheme="green", size="2"),
+        rx.vstack(
+            rx.badge(rx.icon(tag="wifi-off", size=14), "Sensor sin conexión", color_scheme="gray", size="2"),
+            rx.text(
+                "Para enviar órdenes, enciende el sensor del sector (o abre el sensor manual y pulsa "
+                "«Comprobar») y conéctalo abajo, en «Conectar sensor».",
+                color=colors.MUTED_TEXT,
+                size="2",
+            ),
+            spacing="1",
+            align="start",
+        ),
+    )
+
+
 def tarjeta_control() -> rx.Component:
     """Automatización del sector y últimas órdenes (manuales y automáticas)."""
     return tarjeta(
         rx.vstack(
             titulo_seccion("bot", "Control a distancia", colors.ACCENT_WATER, tamano="4"),
+            estado_sensor(),
             rx.text(
                 rx.cond(
                     DashboardState.parcela_seleccionada["kind"] == "indoor",
@@ -2203,8 +2225,9 @@ def tarjeta_control() -> rx.Component:
             rx.cond(
                 DashboardState.ordenes_sector.length() > 0,
                 rx.text(
-                    "Una orden «Esperando al aparato» se cumple cuando el aparato del sector la recoge "
-                    "(p. ej. el sensor manual de prueba). Si no responde, puedes cancelarla.",
+                    "Una orden «Esperando al sensor» se cumple cuando el sensor del sector la recoge "
+                    "(p. ej. el sensor manual de prueba). Si en 2 minutos no la recoge, pasa a "
+                    "«Sin respuesta»; antes, puedes cancelarla.",
                     color=colors.MUTED_TEXT,
                     size="1",
                 ),
@@ -2318,23 +2341,23 @@ def tarjeta_limites_aviso() -> rx.Component:
 
 
 def tarjeta_conectar_aparato() -> rx.Component:
-    """Pegar la clave que muestra el aparato (o scripts/sensor_manual.py) para conectarlo al sector."""
+    """Pegar la clave que muestra el sensor (o scripts/sensor_manual.py) para conectarlo al sector."""
     return tarjeta(
         rx.vstack(
-            titulo_seccion("link", "Conectar aparato", colors.ACCENT_WATER, tamano="4"),
+            titulo_seccion("link", "Conectar sensor", colors.ACCENT_WATER, tamano="4"),
             rx.text(
-                "Pega la clave que muestra el aparato o el programa del sensor manual. "
-                "Enviará las medidas de los sensores de este sector.",
+                "Pega la clave que muestra tu sensor o el programa del sensor manual. "
+                "Enviará las medidas de este sector y recogerá sus órdenes.",
                 color=colors.TEXT,
                 size="2",
             ),
             rx.hstack(
                 rx.input(
-                    placeholder="Clave del aparato",
+                    placeholder="Clave del sensor",
                     value=DashboardState.clave_aparato,
                     on_change=DashboardState.actualizar_clave_aparato,
                     type="password",
-                    aria_label="Clave del aparato",
+                    aria_label="Clave del sensor",
                     flex="1",
                     min_width="12rem",
                 ),

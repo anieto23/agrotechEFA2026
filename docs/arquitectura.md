@@ -45,7 +45,7 @@ de `crops`; los rangos solo se usan cuando están guardados con una fuente.
 - `agrotechEFA2026/db/consultas.py`: funciones que usa la interfaz para leer y guardar. Comprueban permisos y validan las reglas de cada operación; la geometría dibujada además se valida en el estado del panel antes de persistirla.
 
 - `agrotechEFA2026/db/lecturas.py`: valida y guarda las lecturas de los aparatos (clave del sector, tipo, unidad, rango y fecha) y crea una alerta si salen del umbral o del óptimo, sin repetirla mientras haya otra igual sin leer.
-- `agrotechEFA2026/db/acciones.py`: órdenes a distancia. `CORRECCIONES` (en `models.py`) dice qué orden corrige cada aviso y `ACCIONES_POR_TIPO` cuáles valen en interior o exterior. Si el sector tiene la automatización activa, `db/lecturas.py` llama a `automatizar()` al crear un aviso y se crea la orden con `origin="auto"` (sin repetir una igual pendiente o en marcha). El aparato las recoge y cambia su estado `pending → running → done/failed`; mientras, sus lecturas muestran el efecto. El panel relee el sector cada 2 s mientras hay órdenes activas (cada 5 s si solo está la automatización) en un evento de fondo de Reflex.
+- `agrotechEFA2026/db/acciones.py`: órdenes a distancia. `CORRECCIONES` (en `models.py`) dice qué orden corrige cada aviso y `ACCIONES_POR_TIPO` cuáles valen en interior o exterior. Si el sector tiene la automatización activa, `db/lecturas.py` llama a `automatizar()` al crear un aviso y se crea la orden con `origin="auto"` (sin repetir una igual pendiente o en marcha). El aparato las recoge y cambia su estado `pending → running → done/failed`; mientras, sus lecturas muestran el efecto. El panel relee el sector cada 2 s mientras hay órdenes activas (cada 5 s si solo está la automatización) en un evento de fondo de Reflex; si esa vigilancia deja de dar señales (o la app se reinicia), la siguiente la sustituye. Las órdenes que nadie recoge caducan (`expired`) y sin sensor conectado no se crean.
 
 - `agrotechEFA2026/db/migrar.py` y `migrations/`: migraciones con **Alembic** sobre `SQLModel.metadata`. La app aplica las pendientes al arrancar (`actualizar_bd()`), así un cambio de tablas no borra datos. La configuración no va en un `alembic.ini` en la raíz porque Reflex usa ese nombre para su propio sistema. En SQLite se usa el modo *batch* (copia la tabla por dentro para poder cambiar columnas). Una base creada antes de las migraciones se adopta como revisión `0001` si ya tiene sectores. La `0002` añade el contorno de las parcelas dibujadas; `0003` incorpora municipio y provincia
 obligatorios para nuevas parcelas, dejando esos campos vacíos (sin inventar ubicaciones) en
@@ -53,7 +53,7 @@ los registros antiguos. La `0004` añade `sectors.outline` nullable para conserv
 poligonales dibujados junto a los rectangulares anteriores. La `0005` añade nombre visible y foto a
 `users`; la `0006` y la `0007`, el estado resuelto de las alertas (con su hora) y el cultivo propio
 del sector; la `0008`, la automatización de los sectores y el sector, origen y hora de inicio de
-las órdenes.
+las órdenes; la `0009`, cuándo habló por última vez el sensor de cada sector.
 
 ## API REST
 
