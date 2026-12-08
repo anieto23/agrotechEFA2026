@@ -1,5 +1,5 @@
 # Mismas dependencias que pyproject.toml, para instalar con: pip install -r requirements.txt
-reflex[db]>=0.10.0
+reflex[db]>=0.10.0,<0.11  # versión con la que se ha probado
 fastapi>=0.115
 requests>=2.31
 pytest>=8

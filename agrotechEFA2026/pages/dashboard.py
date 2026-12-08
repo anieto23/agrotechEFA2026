@@ -1001,8 +1001,8 @@ def paso_tipo() -> rx.Component:
             tarjeta_opcion(
                 ilustracion_tipo(True),
                 "Interior",
-                "Invernadero o bajo cubierta: riego, ventilación, calefacción, "
-                "nebulización y sombreo.",
+                "Invernadero o bajo cubierta: riego, calefacción, ventilación, "
+                "nebulización, luces y sombreo.",
                 DashboardState.elegir_tipo_parcela(TIPO_INTERIOR),
                 "Parcela interior (invernadero)",
                 DashboardState.tipo_parcela_nueva == TIPO_INTERIOR,
@@ -1010,8 +1010,8 @@ def paso_tipo() -> rx.Component:
             tarjeta_opcion(
                 ilustracion_tipo(False),
                 "Exterior",
-                "Campo abierto: no se puede bajar la temperatura; solo regar "
-                "y, como mucho, sombrear.",
+                "Campo abierto: solo se puede regar y sombrear; la temperatura "
+                "no se controla.",
                 DashboardState.elegir_tipo_parcela(TIPO_EXTERIOR),
                 "Parcela exterior (campo)",
                 DashboardState.tipo_parcela_nueva == TIPO_EXTERIOR,

@@ -50,7 +50,10 @@ de `crops`; los rangos solo se usan cuando están guardados con una fuente.
 - `agrotechEFA2026/db/migrar.py` y `migrations/`: migraciones con **Alembic** sobre `SQLModel.metadata`. La app aplica las pendientes al arrancar (`actualizar_bd()`), así un cambio de tablas no borra datos. La configuración no va en un `alembic.ini` en la raíz porque Reflex usa ese nombre para su propio sistema. En SQLite se usa el modo *batch* (copia la tabla por dentro para poder cambiar columnas). Una base creada antes de las migraciones se adopta como revisión `0001` si ya tiene sectores. La `0002` añade el contorno de las parcelas dibujadas; `0003` incorpora municipio y provincia
 obligatorios para nuevas parcelas, dejando esos campos vacíos (sin inventar ubicaciones) en
 los registros antiguos. La `0004` añade `sectors.outline` nullable para conservar los sectores
-poligonales dibujados junto a los rectangulares anteriores.
+poligonales dibujados junto a los rectangulares anteriores. La `0005` añade nombre visible y foto a
+`users`; la `0006` y la `0007`, el estado resuelto de las alertas (con su hora) y el cultivo propio
+del sector; la `0008`, la automatización de los sectores y el sector, origen y hora de inicio de
+las órdenes.
 
 ## API REST
 
