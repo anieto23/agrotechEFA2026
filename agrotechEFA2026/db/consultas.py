@@ -500,7 +500,7 @@ def vincular_aparato(usuario_id: int, sector_id: int, clave: str) -> None:
     """
     clave = (clave or "").strip()
     if not CLAVE_APARATO_MIN <= len(clave) <= 200 or not re.fullmatch(r"[A-Za-z0-9_-]+", clave):
-        raise ValueError("La clave del aparato no es válida: cópiala entera desde el programa.")
+        raise ValueError("La clave del sensor no es válida: cópiala entera desde el programa.")
     with sesion() as s:
         sector, _ = _sector_editable(s, usuario_id, sector_id)
         hash_clave = hash_api_key(clave)
@@ -831,6 +831,11 @@ def crear_accion(
             sector = s.get(Sector, sector_id)
             if sector is None or sector.parcel_id != parcela.id:
                 raise ValueError("El sector no es de esta parcela.")
+            if not acciones.sensor_conectado(sector):
+                raise ValueError(
+                    "El sensor de este sector no está conectado, así que nadie cumpliría la orden. "
+                    "Enciéndelo (o abre el sensor manual y pulsa «Comprobar») y vuelve a intentarlo."
+                )
             motivo = acciones.motivo_para_no_enviar(s, sector_id, tipo)
             if motivo:
                 raise ValueError(motivo)
@@ -881,6 +886,8 @@ def acciones_sector(usuario_id: int, sector_id: int, limite: int = LIMITE_ACCION
         if sector is None:
             raise ValueError("El sector no existe.")
         _parcela_visible(s, usuario_id, sector.parcel_id)
+        acciones.caducar_ordenes(s, sector.id)
+        s.commit()
         return list(
             s.exec(
                 select(Action)

@@ -2,6 +2,8 @@ import asyncio
 import logging
 import math
 import re
+import time
+import uuid
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -14,7 +16,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from ..components import colors
 from ..db import consultas
-from ..db.acciones import ACTIVAS, CONTRARIAS, DURACION_POR_DEFECTO_MIN, acciones_posibles
+from ..db.acciones import ACTIVAS, CONTRARIAS, DURACION_POR_DEFECTO_MIN, acciones_posibles, sensor_conectado
 from ..db.models import CORRECCIONES
 from ..services import municipios
 from ..services.meteorologia import ErrorMeteorologia, obtener_meteorologia_actual
@@ -44,6 +46,10 @@ ZOOM_MAXIMO = 300
 ZOOM_PASO = 25
 SEGUNDOS_VIGILANCIA = 2
 SEGUNDOS_VIGILANCIA_AUTOMATIZACION = 5  # sin órdenes en marcha, por si llega un aviso
+# Una vigilancia que no da señales en este tiempo se da por muerta (p. ej. se colgó la conexión)
+SEGUNDOS_VIGILANCIA_MUERTA = 3 * SEGUNDOS_VIGILANCIA_AUTOMATIZACION
+# Cambia cada vez que arranca la app: una vigilancia de antes de reiniciar ya no existe
+PROCESO_APP = uuid.uuid4().hex
 FORMAS_POLIGONO = {
     "poligono": [(18, 0), (83, 8), (100, 42), (76, 100), (15, 92), (0, 35)],
     "cuadrado": [(16, 0), (84, 0), (84, 100), (16, 100)],
@@ -1299,6 +1305,7 @@ def _mapear_sector(
     datos["alert_message"] = alerta[1] if alerta else ""
     datos["crop_id"] = "" if sector.crop_id is None else str(sector.crop_id)
     datos["automation"] = "yes" if getattr(sector, "automation", False) else "no"
+    datos["device_online"] = "yes" if sensor_conectado(sector) else "no"
 
     if sector.outline:
         datos["outline"] = _contorno_css(sector.outline)
@@ -1335,11 +1342,12 @@ ORDENES = {
     "shading": ("Sombrear", "Sombreando", "umbrella"),
 }
 ESTADOS_ORDEN = {
-    "pending": "Esperando al aparato",
+    "pending": "Esperando al sensor",
     "running": "En marcha",
     "done": "Hecha",
     "failed": "Ha fallado",
     "cancelled": "Cancelada",
+    "expired": "Sin respuesta",
 }
 # Escala de la barra de cada medida (no son óptimos: solo para dibujar dónde está el valor)
 ESCALA_BARRA = {
@@ -1787,6 +1795,9 @@ class DashboardState(rx.State):
     ordenes_sector: list[dict[str, str]] = []
     error_orden: str = ""
     _vigilando_sector: str = ""  # sector cuyas órdenes se están siguiendo en directo
+    _vigilancia_id: str = ""  # qué vigilancia es la buena (solo una por sesión)
+    _vigilancia_proceso: str = ""  # PROCESO_APP de cuando empezó
+    _vigilancia_latido: float = 0.0  # última vuelta (time.time())
 
     @rx.var
     def controles_sector(self) -> list[dict[str, str]]:
@@ -1808,6 +1819,10 @@ class DashboardState(rx.State):
                     "blocked": "yes" if activas & set(CONTRARIAS.get(orden, ())) else "no",
                 })
         return controles
+
+    @rx.var
+    def sensor_conectado_sector(self) -> bool:
+        return self.sector_seleccionado.get("device_online") == "yes"
 
     @rx.var
     def automatizacion_activa(self) -> bool:
@@ -1858,7 +1873,15 @@ class DashboardState(rx.State):
             )
         except (ValueError, PermissionError) as error:
             self.error_orden = str(error)
-            return
+            # Se releen los datos: así el aviso de «Sensor sin conexión» queda al día
+            try:
+                datos = await asyncio.to_thread(_cargar_datos_usuario, auth._usuario_id)
+            except (ValueError, PermissionError, SQLAlchemyError):
+                logger.exception("No se pudo actualizar el sector.")
+                return
+            self.parcelas, self.sectores, self.cultivos_disponibles, self.notificaciones = datos
+            # Aviso flotante: el botón pulsado puede estar lejos de la tarjeta de control
+            return rx.toast.error(str(error))
         except SQLAlchemyError:
             logger.exception("No se pudo guardar la orden.")
             self.error_orden = "No se pudo enviar la orden. Comprueba la conexión e inténtalo de nuevo."
@@ -1918,9 +1941,16 @@ class DashboardState(rx.State):
         """
         async with self:
             sector_id = self.sector_id_seleccionado
-            if not sector_id or self._vigilando_sector == sector_id:
+            viva = (
+                self._vigilando_sector == sector_id
+                and self._vigilancia_proceso == PROCESO_APP
+                and time.time() - self._vigilancia_latido < SEGUNDOS_VIGILANCIA_MUERTA
+            )
+            if not sector_id or viva:
                 return  # ya hay una vigilancia en marcha para este sector
-            self._vigilando_sector = sector_id
+            mi_id = uuid.uuid4().hex
+            self._vigilando_sector, self._vigilancia_id = sector_id, mi_id
+            self._vigilancia_proceso, self._vigilancia_latido = PROCESO_APP, time.time()
             auth = await self.get_state(AuthState)
             usuario_id = auth._usuario_id
         vueltas_tranquilas = 0
@@ -1935,8 +1965,13 @@ class DashboardState(rx.State):
                     logger.exception("No se pudo actualizar el sector en directo.")
                     break
                 async with self:
-                    if self.sector_id_seleccionado != sector_id or not self.sector_abierto:
+                    if (
+                        self._vigilancia_id != mi_id  # la ha relevado otra
+                        or self.sector_id_seleccionado != sector_id
+                        or not self.sector_abierto
+                    ):
                         break
+                    self._vigilancia_latido = time.time()
                     self.parcelas, self.sectores, self.cultivos_disponibles, self.notificaciones = datos
                     self.ordenes_sector = [_mapear_orden(accion) for accion in acciones]
                     hay_activas = bool(ordenes_activas(self.ordenes_sector))
@@ -1948,7 +1983,7 @@ class DashboardState(rx.State):
                 espera = SEGUNDOS_VIGILANCIA if vueltas_tranquilas < 3 else SEGUNDOS_VIGILANCIA_AUTOMATIZACION
         finally:
             async with self:
-                if self._vigilando_sector == sector_id:
+                if self._vigilancia_id == mi_id:
                     self._vigilando_sector = ""
 
     @rx.var
@@ -3021,7 +3056,7 @@ class DashboardState(rx.State):
     async def conectar_aparato(self):
         """Guarda en el sector la clave que muestra el aparato (p. ej. scripts/sensor_manual.py)."""
         if not self.sector_seleccionado:
-            self.mensaje_aparato = "Selecciona un sector antes de conectar el aparato."
+            self.mensaje_aparato = "Selecciona un sector antes de conectar el sensor."
             return
         auth = await self.get_state(AuthState)
         if auth._usuario_id is None:
@@ -3037,14 +3072,14 @@ class DashboardState(rx.State):
             self.mensaje_aparato = str(error)
             return
         except SQLAlchemyError:
-            logger.exception("No se pudo conectar el aparato.")
+            logger.exception("No se pudo conectar el sensor.")
             self.mensaje_aparato = (
-                "No se pudo conectar el aparato. Comprueba la conexión e inténtalo de nuevo."
+                "No se pudo conectar el sensor. Comprueba la conexión e inténtalo de nuevo."
             )
             return
         self.clave_aparato = ""
         self.mensaje_aparato = (
-            "Aparato conectado: ya puede enviar las medidas de este sector. "
+            "Sensor conectado: ya puede enviar las medidas de este sector. "
             "La clave anterior ha dejado de valer."
         )
 

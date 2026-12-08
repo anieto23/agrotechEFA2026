@@ -75,7 +75,7 @@ def test_del_programa_a_agrotech(cliente, claves, monkeypatch):
     monkeypatch.setattr(sm, "_peticion", peticion)
     url = "http://127.0.0.1:8000"
 
-    with pytest.raises(ValueError, match="Conectar aparato"):
+    with pytest.raises(ValueError, match="Conectar sensor"):
         sm.pedir_aparato(url, clave)  # aún no está conectada
 
     c.vincular_aparato(AGRICULTOR, SECTOR_INVERNADERO, clave)

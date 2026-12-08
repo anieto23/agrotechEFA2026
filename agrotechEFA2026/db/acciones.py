@@ -4,10 +4,14 @@ La app crea la orden en `pending`; el aparato del sector la recoge con su clave
 (GET /api/device/actions), avisa de que empieza (`running`) y de que ha terminado
 (`done` o `failed`) con PATCH /api/actions/{id}. Mientras, sigue enviando lecturas: así se ve
 en el panel cómo sube o baja la medida. El agricultor puede cancelar una orden (`cancelled`):
-deja de salir en la lista del aparato y este la para.
+deja de salir en la lista del aparato y este la para. Si nadie la recoge o la termina a tiempo,
+caduca (`expired`): así ninguna orden se queda esperando para siempre.
+
+Cada vez que el aparato habla con la app se guarda la hora (`Sector.device_seen_at`): sin un
+sensor conectado no se pueden mandar órdenes, porque nadie las cumpliría.
 """
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from sqlmodel import Session, col, or_, select
@@ -18,6 +22,11 @@ from .session import sesion
 
 DURACION_POR_DEFECTO_MIN = 10
 ACTIVAS = ("pending", "running")
+# El sensor manual pregunta cada 2 s y el ESP32 envía cada 30 s: con 90 s de silencio, desconectado
+SEGUNDOS_CONECTADO = 90
+SEGUNDOS_ENTRE_MARCAS = 10  # no se escribe en la base cada vez que el aparato pregunta
+MINUTOS_CADUCA_PENDIENTE = 2  # una orden que nadie recoge en este tiempo caduca
+MINUTOS_MARGEN_EN_MARCHA = 5  # y una en marcha, si pasa su duración más este margen sin terminar
 # Cambios de estado que puede pedir el aparato (una orden cancelada ya no se puede tocar)
 PASOS_PERMITIDOS = {
     "pending": ("running", "done", "failed"),
@@ -55,6 +64,47 @@ class OrdenAparato:
     type: str
     duration_min: int
     status: str
+
+
+def _utc(fecha: Optional[datetime]) -> Optional[datetime]:
+    # SQLite devuelve las fechas sin zona horaria; se guardan siempre en UTC
+    return fecha.replace(tzinfo=timezone.utc) if fecha is not None and fecha.tzinfo is None else fecha
+
+
+def marcar_contacto(s: Session, sector: Sector, ahora: Optional[datetime] = None) -> None:
+    """Apunta que el sensor del sector acaba de hablar con la app (sin guardar: lo hace quien llama)."""
+    ahora = ahora or datetime.now(timezone.utc)
+    visto = _utc(sector.device_seen_at)
+    if visto is None or (ahora - visto).total_seconds() >= SEGUNDOS_ENTRE_MARCAS:
+        sector.device_seen_at = ahora
+        s.add(sector)
+
+
+def sensor_conectado(sector: Sector, ahora: Optional[datetime] = None) -> bool:
+    """True si el sensor del sector ha hablado con la app hace poco."""
+    visto = _utc(getattr(sector, "device_seen_at", None))
+    ahora = ahora or datetime.now(timezone.utc)
+    return visto is not None and (ahora - visto).total_seconds() <= SEGUNDOS_CONECTADO
+
+
+def _hora_de_caducar(accion: Action) -> datetime:
+    if accion.status == "pending":
+        return _utc(accion.created_at) + timedelta(minutes=MINUTOS_CADUCA_PENDIENTE)
+    duracion = accion.duration_min or DURACION_POR_DEFECTO_MIN
+    return _utc(accion.started_at or accion.created_at) + timedelta(minutes=duracion + MINUTOS_MARGEN_EN_MARCHA)
+
+
+def caducar_ordenes(s: Session, sector_id: int, ahora: Optional[datetime] = None) -> None:
+    """Pasa a `expired` las órdenes del sector que nadie ha recogido o terminado a tiempo."""
+    ahora = ahora or datetime.now(timezone.utc)
+    activas = s.exec(
+        select(Action).where(Action.sector_id == sector_id, col(Action.status).in_(ACTIVAS))
+    ).all()
+    for accion in activas:
+        if ahora > _hora_de_caducar(accion):
+            accion.status = "expired"
+            accion.done_at = ahora
+            s.add(accion)
 
 
 def acciones_posibles(tipo_parcela: str, medida: str) -> list[str]:
@@ -99,6 +149,7 @@ def contraria_activa(s: Session, sector_id: int, tipo: str) -> Optional[Action]:
 
 def motivo_para_no_enviar(s: Session, sector_id: int, tipo: str) -> Optional[str]:
     """Por qué no se puede mandar esta orden ahora en el sector, o None si se puede."""
+    caducar_ordenes(s, sector_id)  # una orden olvidada no debe bloquear las nuevas
     if orden_activa(s, sector_id, tipo):
         return "Ya hay una orden igual esperando o en marcha en este sector."
     contraria = contraria_activa(s, sector_id, tipo)
@@ -157,6 +208,9 @@ def ordenes_activas(clave: str) -> list[OrdenAparato]:
     """
     with sesion() as s:
         sector = _sector_por_clave(s, clave)
+        marcar_contacto(s, sector)
+        caducar_ordenes(s, sector.id)
+        s.commit()
         acciones = s.exec(
             select(Action)
             .where(_de_este_aparato(sector), col(Action.status).in_(ACTIVAS))
@@ -172,6 +226,7 @@ def cambiar_estado(clave: str, accion_id: int, estado: str) -> Action:
     """El aparato avisa de que empieza (`running`) o termina (`done` / `failed`) una orden."""
     with sesion() as s:
         sector = _sector_por_clave(s, clave)
+        marcar_contacto(s, sector)
         accion = s.get(Action, accion_id)
         if accion is None:
             raise AccionNoEncontrada("La orden no existe.")

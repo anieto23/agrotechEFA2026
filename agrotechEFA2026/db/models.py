@@ -42,7 +42,7 @@ CORRECCIONES = {
     "light": {"LOW": "lighting", "HIGH": "shading"},
 }
 # pending: esperando al aparato · running: el aparato la está haciendo · done / failed: terminada
-ESTADOS_ACCION = ("pending", "running", "done", "failed", "cancelled")
+ESTADOS_ACCION = ("pending", "running", "done", "failed", "cancelled", "expired")  # expired: nadie la cumplió a tiempo
 ORIGENES_ACCION = ("manual", "auto")
 
 
@@ -146,6 +146,8 @@ class Sector(SQLModel, table=True):
     active: bool = True
     # Si está activa, cada aviso nuevo manda sola la orden que lo corrige (ver CORRECCIONES)
     automation: bool = Field(default=False, sa_column_kwargs={"server_default": sa_false()})
+    # Última vez que el sensor del sector habló con la app (envió una medida o pidió sus órdenes)
+    device_seen_at: Optional[datetime] = None
 
     parcel: Optional[Parcel] = Relationship(back_populates="sectors")
     sensors: list["Sensor"] = Relationship(back_populates="sector")
